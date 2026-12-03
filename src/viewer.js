@@ -69,15 +69,15 @@ export function createViewer(box, ui) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   box.appendChild(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc9d0da);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.1));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 6); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8bcc4, 1.5));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(4, 8, 6); scene.add(sun);
   const back = new THREE.DirectionalLight(0xffffff, 0.6); back.position.set(-5, -3, -4); scene.add(back);
   const cam = new THREE.PerspectiveCamera(50, 1, 0.01, 1000);
   cam.position.set(3, 3, 5);
-  const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = false;
+  const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = false; ctl.zoomToCursor = true;
   const root = new THREE.Group(); scene.add(root);
   const hiGroup = new THREE.Group(); scene.add(hiGroup);
-  const hiMat = new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 0.65, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+  const hiMat = new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 0.3, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 
   const V = { models: [], els: [], catOff: new Set(), sel: [], radius: 5 };
   let need = true; const req = () => { need = true; };
@@ -93,7 +93,7 @@ export function createViewer(box, ui) {
     const k = [c.x, c.y, c.z, c.w].map((v) => v.toFixed(3)).join();
     let m = matCache.get(k); if (m) return m;
     const col = new THREE.Color().setRGB(c.x, c.y, c.z, THREE.SRGBColorSpace);
-    m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide, transparent: c.w < 1, opacity: c.w, depthWrite: c.w >= 1 });
+    m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide, transparent: c.w < 1, opacity: c.w < 0.05 ? 0.25 : c.w, depthWrite: c.w >= 1 });
     m.userData.hex = hex(col); matCache.set(k, m); return m;
   };
 
@@ -119,7 +119,10 @@ export function createViewer(box, ui) {
     const b = new THREE.Box3(); for (const e of els) for (const m of e.meshes) if (m.visible) b.expandByObject(m);
     if (b.isEmpty()) return;
     const c = b.getCenter(new THREE.Vector3()), r = Math.max(b.getSize(new THREE.Vector3()).length() / 2, 0.12);
-    const d = (r / Math.sin((cam.fov * Math.PI) / 360)) * 1.3, dir = cam.position.clone().sub(ctl.target).normalize();
+    // enquadra a peça (esfera envolvente) ocupando a tela; aproxima os planos de corte para não cortar a peça de perto
+    const d = (r / Math.sin((Math.min(cam.fov, cam.fov * cam.aspect) * Math.PI) / 360)) * 1.08, dir = cam.position.clone().sub(ctl.target).normalize();
+    cam.near = Math.max(r / 200, 0.001); cam.far = Math.max(V.radius * 50, d * 20); cam.updateProjectionMatrix();
+    ctl.minDistance = r * 0.3;
     cam.position.copy(c).addScaledVector(dir, d); ctl.target.copy(c); ctl.update(); req();
   }
   function select(els) {
@@ -137,14 +140,16 @@ export function createViewer(box, ui) {
   }
 
   // seleção por clique
-  const ray = new THREE.Raycaster(); let down = null;
+  const ray = new THREE.Raycaster(); let down = null, lastTap = 0, lastXY = { x: 0, y: 0 };
   renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return; down = null;
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
     const hit = ray.intersectObjects(root.children.filter((o) => o.visible), false)[0];
+    const now = Date.now(), dbl = now - lastTap < 350 && Math.hypot(e.clientX - lastXY.x, e.clientY - lastXY.y) < 30; lastTap = now; lastXY = { x: e.clientX, y: e.clientY };
     select(hit ? [hit.object.userData.el] : []);
+    if (dbl) { if (hit) zoomTo([hit.object.userData.el]); else fit('iso'); }
   });
 
   async function load(file, progress) {

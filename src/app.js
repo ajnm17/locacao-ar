@@ -817,6 +817,7 @@ $('#ivCats').addEventListener('click', (e) => { const li = e.target.closest('li'
 $('#ivConn').addEventListener('click', (e) => { const li = e.target.closest('li.go'); if (li) viewer.selectKind(li.dataset.sys, li.dataset.kind); });
 $('#ivFit').onclick = () => viewer && viewer.fit('iso'); $('#ivTop').onclick = () => viewer && viewer.fit('top'); $('#ivFront').onclick = () => viewer && viewer.fit('front');
 $('#ivEdges').onchange = (e) => viewer && viewer.setEdges(e.target.checked);
+$('#ivZoom').onclick = () => viewer && viewer.state.sel.length && viewer.zoomTo(viewer.state.sel);
 $('#ivHide').onclick = () => viewer && viewer.hideSelected(); $('#ivIsolate').onclick = () => viewer && viewer.isolateSelected(); $('#ivShowAll').onclick = () => viewer && viewer.showAll();
 
 // ---------- abas ----------
@@ -1042,4 +1043,4 @@ if (S.pdfName) $('#pdfInfo').textContent = S.src === 'pdf' ? 'Abra de novo: ' + 
 if (S.src === 'ifc' && hasBase()) setTimeout(() => fitAndRender().then(refresh), 50);
 planBox.classList.add('nav');
 arInfo();
-window.__locacao = { get S() { return S; }, wallPts, wallLen, wallLines };
+window.__locacao = { get viewer() { return viewer; }, get S() { return S; }, wallPts, wallLen, wallLines };
