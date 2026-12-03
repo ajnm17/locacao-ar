@@ -438,18 +438,25 @@ function buildSim() {
 
 // ---------- AR (Android, Chrome WebXR) ----------
 let arSupported = false;
+const NATIVE = window.LocacaoAndroid;
 async function arInfo() {
   const el = $('#arSupport'), btn = $('#btnAr'), w = activeWall();
+  if (NATIVE) {
+    el.textContent = w && S.upm ? 'AR do celular (ARCore) pronto.' : 'Calibre a escala e escolha uma parede para iniciar o AR.';
+    btn.disabled = !(w && S.upm); btn.textContent = w ? 'Iniciar AR: ' + w.name : 'Iniciar AR (escolha uma parede)'; return;
+  }
   let ok = false;
   try { ok = !!(navigator.xr && (await navigator.xr.isSessionSupported('immersive-ar'))); } catch (e) {}
   arSupported = ok;
-  if (!window.isSecureContext) el.textContent = 'Este endereço não é https://. No celular, o AR só funciona por https.';
-  else if (!ok) el.textContent = 'Este aparelho/navegador não tem AR (WebXR). No Windows isso é normal: use as abas Parede e 3D para testar. No celular use Android com Chrome e "Google Play Services para AR".';
+  if (!ok) el.textContent = 'No computador não há AR: use as abas Parede e 3D para conferir. A projeção na parede é feita no app do Android.';
   else el.textContent = 'AR disponível neste aparelho.';
   btn.disabled = !(ok && w && S.upm);
   btn.textContent = w ? 'Iniciar AR: ' + w.name : 'Iniciar AR (escolha uma parede)';
 }
-$('#btnAr').onclick = () => startAR().catch((e) => { console.error(e); toast('Não foi possível iniciar o AR: ' + e.message); });
+function nativePayload(w) {
+  return JSON.stringify({ name: w.name, L: wallLen(w), pts: wallPts(w).map((p) => ({ id: p.id, s: p.s, hl: p.hl, c: T(p.type).c, t: '#' + p.id + ' h ' + fmt(p.hl) })) });
+}
+$('#btnAr').onclick = () => NATIVE ? NATIVE.startAR(nativePayload(activeWall())) : startAR().catch((e) => { console.error(e); toast('Não foi possível iniciar o AR: ' + e.message); });
 
 let AR = null;
 async function startAR() {
@@ -518,6 +525,7 @@ $('#arExit').onclick = () => AR?.session.end();
 
 // ---------- exportar / importar ----------
 $('#btnExp').onclick = () => {
+  if (NATIVE) return NATIVE.saveFile((S.pdfName.replace(/\.pdf$/i, '') || 'projeto') + '-locacao.json', JSON.stringify(S));
   const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = (S.pdfName.replace(/\.pdf$/i, '') || 'projeto') + '-locacao.json'; a.click();
