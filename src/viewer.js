@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as WebIFC from 'web-ifc';
 
-const EDGE_MAX_TRIS = 900000;
+const EDGE_MAX_TRIS = 900000, HEAVY_TOTAL = 2500000, HEAVY_CAT = 1000000;
 let api = null, ready = null;
 async function getApi() {
   if (api) return api;
@@ -199,12 +199,21 @@ export function createViewer(box, ui) {
     });
     for (const m of root.children) m.updateMatrixWorld(true);
     // contornos só se o modelo for leve o bastante (senão pesa no celular)
-    model.edges = model.tris < EDGE_MAX_TRIS;
+    // modelo muito pesado: oculta as categorias gigantes (estrutura, lajes) para o celular ficar fluido; dá para marcar de volta
+    model.hidden = [];
+    if (model.tris > HEAVY_TOTAL) {
+      const byCat = new Map();
+      for (const e of V.els) if (e.model === model) { let t = 0; for (const m of e.meshes) t += m.geometry.index.count / 3; byCat.set(e.cat, (byCat.get(e.cat) || 0) + t); }
+      for (const [c, t] of [...byCat].sort((a, b) => b[1] - a[1])) { if (t > HEAVY_CAT && !V.catOff.has(c)) { V.catOff.add(c); model.hidden.push(c); } }
+      applyVisibility();
+    }
+    let visTris = 0; for (const m of root.children) if (m.visible && m.userData.el.model === model) visTris += m.geometry.index.count / 3;
+    model.edges = visTris < EDGE_MAX_TRIS;
     if (model.edges) {
       progress('Desenhando contornos...'); await new Promise((r) => setTimeout(r, 30));
-      for (const m of root.children) { if (m.userData.el.model !== model || m.userData.hasEdge) continue; const geo = m.geometry; let eg = edgeCache.get(geo); if (!eg) { eg = new THREE.EdgesGeometry(geo, 28); edgeCache.set(geo, eg); } const ln = new THREE.LineSegments(eg, edgeMat); ln.raycast = () => {}; ln.visible = edgesOn; ln.userData.edge = true; m.add(ln); }
+      for (const m of root.children) { if (m.userData.el.model !== model || !m.visible) continue; const geo = m.geometry; let eg = edgeCache.get(geo); if (!eg) { eg = new THREE.EdgesGeometry(geo, 28); edgeCache.set(geo, eg); } const ln = new THREE.LineSegments(eg, edgeMat); ln.raycast = () => {}; ln.visible = edgesOn; ln.userData.edge = true; m.add(ln); }
     }
-    progress(`${file.name}: ${model.count} elementos, ${Math.round(model.tris / 1000)} mil triângulos.`);
+    progress(`${file.name}: ${model.count} elementos, ${Math.round(model.tris / 1000)} mil triângulos.` + (model.hidden.length ? ` Modelo pesado: ocultei ${model.hidden.join(', ')} para ficar fluido. Marque nas categorias para mostrar.` : ''));
     fit('iso'); applyVisibility();
     return model;
   }
