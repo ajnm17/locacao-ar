@@ -7,7 +7,7 @@
 <style>/*CSS*/</style>
 </head>
 <body>
-<nav id="mainTabs"><button data-app="loc" class="on">Locação AR</button><button data-app="ifc">Visualizar IFC</button><span id="ver">v0.3.3</span></nav>
+<nav id="mainTabs"><button data-app="loc" class="on">Locação AR</button><button data-app="ifc">Visualizar IFC</button><span id="ver">v0.3.4</span></nav>
 <header>
   <b class="logo">Locação AR</b>
   <label class="btn pri">Abrir PDF<input type="file" id="fPdf" accept="application/pdf,.pdf" hidden></label>
@@ -112,8 +112,8 @@
   <div id="vSim" class="view" hidden><div id="simBox"></div><p class="hint simHint">Arraste para girar, role para aproximar. A linha laranja é o pé da parede.</p></div>
   <div id="vIfc" class="view" hidden>
     <div id="ifcSide">
-      <div class="row"><label class="btn pri">Abrir IFC<input type="file" id="fView" accept=".ifc" multiple hidden></label><button id="ivFit">Enquadrar</button></div>
-      <div class="row"><button id="ivTop">Planta</button><button id="ivFront">Frente</button></div>
+      <div id="ivBar"><label class="btn pri">Abrir IFC<input type="file" id="fView" accept=".ifc" multiple hidden></label><span id="ivMini"></span><button id="ivDrawer" aria-expanded="false">Painel ▲</button></div>
+      <div class="row"><button id="ivFit">Enquadrar</button><button id="ivTop">Planta</button><button id="ivFront">Frente</button></div>
       <label class="chk"><input type="checkbox" id="ivEdges" checked> Contornos (mostra melhor as curvas e conexões)</label>
       <p id="ivStatus" class="hint">Abra um IFC do Revit (hidrossanitário, elétrico ou estrutural). Só visualização. Toque duas vezes numa peça para dar zoom nela.</p>
       <h4>Modelos</h4><ul id="ivModels" class="list"></ul>

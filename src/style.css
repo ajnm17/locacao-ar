@@ -129,3 +129,16 @@ body.viewing header,body.viewing #tabs,body.viewing #modeBar{display:none!import
 @media(max-width:760px){body.viewing{height:100%;overflow:hidden}body.viewing #app{flex:1;min-height:0}body.viewing main{height:100%;display:flex;flex-direction:column}body.viewing #vIfc{flex:1}}
 #ifcSide>.row:first-child{position:sticky;top:-10px;background:var(--pan);z-index:2;padding:10px 0 6px;margin-top:-10px}
 #ver{position:absolute;right:4px;bottom:1px;font-size:10px;color:#94a3b8;pointer-events:none}#mainTabs{position:sticky}
+
+#ivBar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+#ivMini{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--mut)}
+#ivDrawer{display:none}
+@media(max-width:760px){
+  #vIfc:not([hidden]){display:block;overflow:hidden;position:relative}
+  #ifcCanvas{position:absolute;inset:0;min-height:0}
+  #ifcSide{position:absolute;left:0;right:0;bottom:0;height:62%;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.18);z-index:5;transform:translateY(calc(100% - 58px));transition:transform .2s;padding-top:0;overflow-y:auto}
+  #vIfc.open #ifcSide{transform:none}
+  #ivBar{position:sticky;top:0;z-index:3;background:var(--pan);margin:0;padding:8px 0;height:58px}
+  #ivDrawer{display:inline-flex}
+  #ifcSide>.row:first-child{position:static;margin:0;padding:0}
+}

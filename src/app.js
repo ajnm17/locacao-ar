@@ -798,6 +798,7 @@ function ivRender() {
   for (const e of V.els) if (e.kind) { const k = (e.sys || '') + '|' + e.kind, c = kinds.get(k) || { sys: e.sys || '', kind: e.kind, n: 0, hex: e.hex }; c.n++; kinds.set(k, c); }
   $('#ivConn').innerHTML = [...kinds.values()].sort((a, b) => a.sys.localeCompare(b.sys) || b.n - a.n).map((c) => `<li class="go" data-sys="${esc(c.sys)}" data-kind="${esc(c.kind)}"><span class="dot" style="background:${c.hex}"></span><span class="t">${esc(c.kind)}<small>${esc(c.sys || 'Sem sistema')}</small></span><b>${c.n}</b></li>`).join('') || '<p class="hint">Sem conexões neste modelo.</p>';
   const sel = V.sel;
+  $('#ivMini').textContent = sel.length === 1 ? (sel[0].kind || sel[0].name.split(':')[0] || sel[0].cat) : sel.length > 1 ? sel.length + ' peças' : (V.els.length ? V.els.length + ' elementos' : '');
   if (!sel.length) $('#ivSel').innerHTML = '<p class="hint">Clique numa peça para ver o que ela é.</p>';
   else if (sel.length > 1) $('#ivSel').innerHTML = `<p><b>${sel.length} elementos selecionados</b><br>${esc(sel[0].kind || sel[0].cat)}${sel[0].sys ? ' · ' + esc(sel[0].sys) : ''}</p>`;
   else {
@@ -815,6 +816,7 @@ $('#fView').addEventListener('change', async (e) => {
 $('#ivModels').addEventListener('click', (e) => { const li = e.target.closest('li'); if (!li) return; const m = viewer.state.models[+li.dataset.i]; if (e.target.closest('.del')) { viewer.removeModel(m); return; } if (e.target.tagName === 'INPUT') viewer.setModelVisible(m, e.target.checked); });
 $('#ivCats').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.tagName === 'INPUT') viewer.setCat(li.dataset.cat, e.target.checked); });
 $('#ivConn').addEventListener('click', (e) => { const li = e.target.closest('li.go'); if (li) viewer.selectKind(li.dataset.sys, li.dataset.kind); });
+$('#ivDrawer').onclick = () => { const o = $('#vIfc').classList.toggle('open'); $('#ivDrawer').textContent = o ? 'Painel ▼' : 'Painel ▲'; $('#ivDrawer').setAttribute('aria-expanded', o); setTimeout(() => viewer && viewer.resize(), 60); };
 $('#ivFit').onclick = () => viewer && viewer.fit('iso'); $('#ivTop').onclick = () => viewer && viewer.fit('top'); $('#ivFront').onclick = () => viewer && viewer.fit('front');
 $('#ivEdges').onchange = (e) => viewer && viewer.setEdges(e.target.checked);
 $('#ivZoom').onclick = () => viewer && viewer.state.sel.length && viewer.zoomTo(viewer.state.sel);
