@@ -97,6 +97,7 @@
     <button data-v="wall">Parede (cotas)</button>
     <button data-v="sim">3D</button>
     <button data-v="ar">AR no celular</button>
+    <button data-v="ifcview">Visualizar IFC</button>
   </nav>
   <div id="modeBar" hidden><span id="modeTxt"></span><button id="modeDone" class="pri" hidden>Concluir cômodo</button><button id="modeCancel">Cancelar (Esc)</button></div>
   <div id="vPlan" class="view">
@@ -109,6 +110,20 @@
     <div class="scroll"><table id="wallTbl"></table></div>
   </div>
   <div id="vSim" class="view" hidden><div id="simBox"></div><p class="hint simHint">Arraste para girar, role para aproximar. A linha laranja é o pé da parede.</p></div>
+  <div id="vIfc" class="view" hidden>
+    <div id="ifcSide">
+      <div class="row"><label class="btn pri">Abrir IFC<input type="file" id="fView" accept=".ifc" multiple hidden></label><button id="ivFit">Enquadrar</button></div>
+      <div class="row"><button id="ivTop">Planta</button><button id="ivFront">Frente</button></div>
+      <label class="chk"><input type="checkbox" id="ivEdges" checked> Contornos (mostra melhor as curvas e conexões)</label>
+      <p id="ivStatus" class="hint">Abra um IFC do Revit (hidrossanitário, elétrico ou estrutural). Só visualização.</p>
+      <h4>Modelos</h4><ul id="ivModels" class="list"></ul>
+      <h4>Categorias</h4><ul id="ivCats" class="list"></ul>
+      <h4>Conexões</h4><ul id="ivConn" class="list"></ul>
+      <h4>Selecionado</h4><div id="ivSel"></div>
+      <div class="row"><button id="ivHide">Ocultar</button><button id="ivIsolate">Isolar</button><button id="ivShowAll">Mostrar tudo</button></div>
+    </div>
+    <div id="ifcCanvas"></div>
+  </div>
   <div id="vAr" class="view" hidden>
     <div class="arCard">
       <h2>Projetar na parede com o celular</h2>
@@ -132,6 +147,7 @@
 </div>
 <div id="toast" hidden></div>
 <script type="text/plain" id="pdfWorkerSrc">/*WORKER*/</script>
+<script type="text/plain" id="ifcWasm">/*WASM*/</script>
 <script>/*APP*/</script>
 </body>
 </html>

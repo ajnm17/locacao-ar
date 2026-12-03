@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as pdfjs from 'pdfjs-dist/build/pdf.mjs';
 import { parseIfc } from './ifc.js';
+import { createViewer } from './viewer.js';
 
 // ---------- pdf.js worker (embutido, funciona offline e em file://) ----------
 try {
@@ -783,12 +784,49 @@ async function fitAndRender() {
   else if (page) await loadPage(true);
 }
 
+// ---------- visualizador de IFC (só leitura) ----------
+let viewer = null;
+function ivEnsure() { if (!viewer) { viewer = createViewer($('#ifcCanvas'), { changed: ivRender }); ivRender(); } return viewer; }
+function ivRender() {
+  if (!viewer) return;
+  const V = viewer.state;
+  $('#ivModels').innerHTML = V.models.map((m, i) => `<li data-i="${i}"><input type="checkbox" ${m.visible ? 'checked' : ''} aria-label="Mostrar modelo"><span class="t">${esc(m.name)}<small>${m.count} elementos · ${Math.round(m.tris / 1000)} mil triângulos</small></span><button class="del" title="Fechar modelo">×</button></li>`).join('') || '<p class="hint">Nenhum modelo aberto.</p>';
+  const cats = new Map();
+  for (const e of V.els) { const c = cats.get(e.cat) || { n: 0, hex: e.hex }; c.n++; cats.set(e.cat, c); }
+  $('#ivCats').innerHTML = [...cats].sort((a, b) => b[1].n - a[1].n).map(([k, c]) => `<li data-cat="${esc(k)}"><input type="checkbox" ${V.catOff.has(k) ? '' : 'checked'} aria-label="Mostrar categoria"><span class="t"><span class="dot" style="display:inline-block;vertical-align:-2px;background:${c.hex}"></span> ${esc(k)}<small>${c.n} elementos</small></span></li>`).join('');
+  const kinds = new Map();
+  for (const e of V.els) if (e.kind) { const k = (e.sys || '') + '|' + e.kind, c = kinds.get(k) || { sys: e.sys || '', kind: e.kind, n: 0, hex: e.hex }; c.n++; kinds.set(k, c); }
+  $('#ivConn').innerHTML = [...kinds.values()].sort((a, b) => a.sys.localeCompare(b.sys) || b.n - a.n).map((c) => `<li class="go" data-sys="${esc(c.sys)}" data-kind="${esc(c.kind)}"><span class="dot" style="background:${c.hex}"></span><span class="t">${esc(c.kind)}<small>${esc(c.sys || 'Sem sistema')}</small></span><b>${c.n}</b></li>`).join('') || '<p class="hint">Sem conexões neste modelo.</p>';
+  const sel = V.sel;
+  if (!sel.length) $('#ivSel').innerHTML = '<p class="hint">Clique numa peça para ver o que ela é.</p>';
+  else if (sel.length > 1) $('#ivSel').innerHTML = `<p><b>${sel.length} elementos selecionados</b><br>${esc(sel[0].kind || sel[0].cat)}${sel[0].sys ? ' · ' + esc(sel[0].sys) : ''}</p>`;
+  else {
+    const e = sel[0], rows = [['Categoria', e.cat], ['Sistema', e.sys], ['Conexão', e.kind], ['Tipo', e.typeName.split(':')[0]], ['Nome', e.name.split(':').slice(0, 2).join(' · ')], ['Classe IFC', e.cls], ['Modelo', e.model.name]].filter((r) => r[1]);
+    $('#ivSel').innerHTML = `<div class="selHead"><span class="dot" style="background:${e.hex}"></span><b>${esc(e.kind || e.name.split(':')[0] || e.cat)}</b></div><table class="kv">${rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>` +
+      (e.props && e.props.length ? e.props.map((p) => `<details><summary>${esc(p.name)}</summary><table class="kv">${p.items.map((q) => `<tr><td>${esc(q[0])}</td><td>${esc(q[1])}</td></tr>`).join('')}</table></details>`).join('') : '');
+  }
+}
+$('#fView').addEventListener('change', async (e) => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  const v = ivEnsure();
+  for (const f of fs) { try { await v.load(f, (m) => ($('#ivStatus').textContent = m)); } catch (err) { console.error(err); $('#ivStatus').textContent = 'Não consegui abrir ' + f.name + ': ' + (err && err.message || err); } }
+  ivRender();
+});
+$('#ivModels').addEventListener('click', (e) => { const li = e.target.closest('li'); if (!li) return; const m = viewer.state.models[+li.dataset.i]; if (e.target.closest('.del')) { viewer.removeModel(m); return; } if (e.target.tagName === 'INPUT') viewer.setModelVisible(m, e.target.checked); });
+$('#ivCats').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.tagName === 'INPUT') viewer.setCat(li.dataset.cat, e.target.checked); });
+$('#ivConn').addEventListener('click', (e) => { const li = e.target.closest('li.go'); if (li) viewer.selectKind(li.dataset.sys, li.dataset.kind); });
+$('#ivFit').onclick = () => viewer && viewer.fit('iso'); $('#ivTop').onclick = () => viewer && viewer.fit('top'); $('#ivFront').onclick = () => viewer && viewer.fit('front');
+$('#ivEdges').onchange = (e) => viewer && viewer.setEdges(e.target.checked);
+$('#ivHide').onclick = () => viewer && viewer.hideSelected(); $('#ivIsolate').onclick = () => viewer && viewer.isolateSelected(); $('#ivShowAll').onclick = () => viewer && viewer.showAll();
+
 // ---------- abas ----------
 let view = 'plan';
 function showView(v) {
   view = v;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-  $('#vPlan').hidden = v !== 'plan'; $('#vWall').hidden = v !== 'wall'; $('#vSim').hidden = v !== 'sim'; $('#vAr').hidden = v !== 'ar';
+  $('#vPlan').hidden = v !== 'plan'; $('#vWall').hidden = v !== 'wall'; $('#vSim').hidden = v !== 'sim'; $('#vAr').hidden = v !== 'ar'; $('#vIfc').hidden = v !== 'ifcview';
+  document.body.classList.toggle('viewing', v === 'ifcview');
+  if (v === 'ifcview') { ivEnsure(); setTimeout(() => viewer.resize(), 50); }
   if (v === 'wall') drawWall();
   if (v === 'sim') buildSim();
   if (v === 'ar') arInfo();
