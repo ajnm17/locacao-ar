@@ -149,7 +149,7 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
         session?.close(); session = null
     }
 
-    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+    override fun onRequestPermissionsResult(code: Int, perms: Array<String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
         if (res.isEmpty() || res[0] != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "O AR precisa da câmera.", Toast.LENGTH_LONG).show(); finish()
