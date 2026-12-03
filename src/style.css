@@ -142,3 +142,10 @@ body.viewing header,body.viewing #tabs,body.viewing #modeBar{display:none!import
   #ivDrawer{display:inline-flex}
   #ifcSide>.row:first-child{position:static;margin:0;padding:0}
 }
+
+#vIfc{position:relative}
+#ivQuick{position:absolute;top:8px;left:8px;right:8px;z-index:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:12px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+#ivQuick[hidden]{display:none}
+#ivQuick button{min-height:38px;padding:0 10px;font-size:14px}
+#qName{font-weight:600;font-size:13px;flex:1 1 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:761px){#ivQuick{left:316px;right:auto;max-width:calc(100% - 330px)}}

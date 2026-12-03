@@ -7,7 +7,7 @@
 <style>/*CSS*/</style>
 </head>
 <body>
-<nav id="mainTabs"><button data-app="loc" class="on">Locação AR</button><button data-app="ifc">Visualizar IFC</button><span id="ver">v0.3.4</span></nav>
+<nav id="mainTabs"><button data-app="loc" class="on">Locação AR</button><button data-app="ifc">Visualizar IFC</button><span id="ver">v0.3.5</span></nav>
 <header>
   <b class="logo">Locação AR</b>
   <label class="btn pri">Abrir PDF<input type="file" id="fPdf" accept="application/pdf,.pdf" hidden></label>
@@ -124,6 +124,16 @@
       <div class="row"><button id="ivHide">Ocultar</button><button id="ivIsolate">Isolar</button><button id="ivShowAll">Mostrar tudo</button></div>
     </div>
     <div id="ifcCanvas"></div>
+    <div id="ivQuick" hidden>
+      <span id="qName"></span>
+      <button id="qHide" class="pri">Ocultar</button>
+      <button id="qSame">Ocultar iguais</button>
+      <button id="qCat">Ocultar categoria</button>
+      <button id="qIso">Isolar</button>
+      <button id="qZoom">Zoom</button>
+      <button id="qUndo">Desfazer</button>
+      <button id="qAll">Mostrar tudo</button>
+    </div>
   </div>
   <div id="vAr" class="view" hidden>
     <div class="arCard">

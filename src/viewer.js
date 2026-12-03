@@ -79,7 +79,7 @@ export function createViewer(box, ui) {
   const hiGroup = new THREE.Group(); scene.add(hiGroup);
   const hiMat = new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 0.3, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 
-  const V = { models: [], els: [], catOff: new Set(), sel: [], radius: 5 };
+  const V = { undo: [], models: [], els: [], catOff: new Set(), sel: [], radius: 5 };
   let need = true; const req = () => { need = true; };
   ctl.addEventListener('change', req);
   const ro = new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); req(); });
@@ -114,6 +114,7 @@ export function createViewer(box, ui) {
     const dir = kind === 'top' ? new THREE.Vector3(0, 1, 0.001) : kind === 'front' ? new THREE.Vector3(0, 0.05, 1) : new THREE.Vector3(0.7, 0.6, 0.9);
     cam.position.copy(c).addScaledVector(dir.normalize(), d); ctl.target.copy(c); ctl.update(); req();
   }
+  function snap() { V.undo.push({ hidden: new Set(V.els.filter((e) => e.hidden)), catOff: new Set(V.catOff) }); if (V.undo.length > 50) V.undo.shift(); }
   function clearSel() { while (hiGroup.children.length) hiGroup.remove(hiGroup.children[0]); }
   function zoomTo(els) {
     const b = new THREE.Box3(); for (const e of els) for (const m of e.meshes) if (m.visible) b.expandByObject(m);
@@ -228,9 +229,14 @@ export function createViewer(box, ui) {
     state: V, load, removeModel, fit, select, applyVisibility,
     setCat(cat, on) { on ? V.catOff.delete(cat) : V.catOff.add(cat); applyVisibility(); },
     setModelVisible(model, on) { model.visible = on; applyVisibility(); },
-    hideSelected() { V.sel.forEach((e) => (e.hidden = true)); select([]); applyVisibility(); },
-    isolateSelected() { if (!V.sel.length) return; const s = new Set(V.sel); V.els.forEach((e) => (e.hidden = !s.has(e))); applyVisibility(); },
-    showAll() { V.els.forEach((e) => (e.hidden = false)); V.catOff.clear(); V.models.forEach((m) => (m.visible = true)); applyVisibility(); },
+    hideSelected() { if (!V.sel.length) return; snap(); V.sel.forEach((e) => (e.hidden = true)); select([]); applyVisibility(); },
+    hideSame() { if (!V.sel.length) return; snap(); const k = (e) => e.cls + '|' + (e.typeName || e.kind || e.name); const ks = new Set(V.sel.map(k)); V.els.forEach((e) => { if (ks.has(k(e))) e.hidden = true; }); select([]); applyVisibility(); },
+    hideCategory() { if (!V.sel.length) return; snap(); V.catOff.add(V.sel[0].cat); select([]); applyVisibility(); },
+    isolateSelected() { if (!V.sel.length) return; snap(); const s = new Set(V.sel); V.els.forEach((e) => (e.hidden = !s.has(e))); applyVisibility(); },
+    showAll() { snap(); V.els.forEach((e) => (e.hidden = false)); V.catOff.clear(); V.models.forEach((m) => (m.visible = true)); applyVisibility(); },
+    undo() { const t = V.undo.pop(); if (!t) return; V.els.forEach((e) => (e.hidden = t.hidden.has(e))); V.catOff = t.catOff; applyVisibility(); },
+    hiddenCount() { return V.els.filter((e) => e.hidden || V.catOff.has(e.cat)).length; },
+    canUndo() { return V.undo.length > 0; },
     resize() { req(); },
     setEdges(on) { edgesOn = on; root.traverse((o) => { if (o.userData.edge) o.visible = on; }); req(); },
     zoomTo,

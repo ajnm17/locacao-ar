@@ -798,6 +798,7 @@ function ivRender() {
   for (const e of V.els) if (e.kind) { const k = (e.sys || '') + '|' + e.kind, c = kinds.get(k) || { sys: e.sys || '', kind: e.kind, n: 0, hex: e.hex }; c.n++; kinds.set(k, c); }
   $('#ivConn').innerHTML = [...kinds.values()].sort((a, b) => a.sys.localeCompare(b.sys) || b.n - a.n).map((c) => `<li class="go" data-sys="${esc(c.sys)}" data-kind="${esc(c.kind)}"><span class="dot" style="background:${c.hex}"></span><span class="t">${esc(c.kind)}<small>${esc(c.sys || 'Sem sistema')}</small></span><b>${c.n}</b></li>`).join('') || '<p class="hint">Sem conexões neste modelo.</p>';
   const sel = V.sel;
+  quickBar();
   $('#ivMini').textContent = sel.length === 1 ? (sel[0].kind || sel[0].name.split(':')[0] || sel[0].cat) : sel.length > 1 ? sel.length + ' peças' : (V.els.length ? V.els.length + ' elementos' : '');
   if (!sel.length) $('#ivSel').innerHTML = '<p class="hint">Clique numa peça para ver o que ela é.</p>';
   else if (sel.length > 1) $('#ivSel').innerHTML = `<p><b>${sel.length} elementos selecionados</b><br>${esc(sel[0].kind || sel[0].cat)}${sel[0].sys ? ' · ' + esc(sel[0].sys) : ''}</p>`;
@@ -820,6 +821,17 @@ $('#ivDrawer').onclick = () => { const o = $('#vIfc').classList.toggle('open'); 
 $('#ivFit').onclick = () => viewer && viewer.fit('iso'); $('#ivTop').onclick = () => viewer && viewer.fit('top'); $('#ivFront').onclick = () => viewer && viewer.fit('front');
 $('#ivEdges').onchange = (e) => viewer && viewer.setEdges(e.target.checked);
 $('#ivZoom').onclick = () => viewer && viewer.state.sel.length && viewer.zoomTo(viewer.state.sel);
+const qa = (id, f) => ($(id).onclick = () => { if (viewer) { f(viewer); ivRender(); } });
+qa('#qHide', (v) => v.hideSelected()); qa('#qSame', (v) => v.hideSame()); qa('#qCat', (v) => v.hideCategory()); qa('#qIso', (v) => v.isolateSelected());
+qa('#qZoom', (v) => v.state.sel.length && v.zoomTo(v.state.sel)); qa('#qUndo', (v) => v.undo()); qa('#qAll', (v) => v.showAll());
+function quickBar() {
+  if (!viewer) return; const V = viewer.state, n = V.sel.length, hid = viewer.hiddenCount(), q = $('#ivQuick');
+  q.hidden = !(n || hid);
+  $('#qName').textContent = n === 1 ? (V.sel[0].kind || V.sel[0].name.split(':')[0] || V.sel[0].cat) + (V.sel[0].sys ? ' · ' + V.sel[0].sys : '') : n > 1 ? n + ' peças' : '';
+  $('#qName').hidden = !n;
+  ['#qHide', '#qSame', '#qCat', '#qIso', '#qZoom'].forEach((id) => ($(id).hidden = !n));
+  $('#qUndo').hidden = !viewer.canUndo(); $('#qAll').hidden = !hid; $('#qAll').textContent = 'Mostrar tudo (' + hid + ')';
+}
 $('#ivHide').onclick = () => viewer && viewer.hideSelected(); $('#ivIsolate').onclick = () => viewer && viewer.isolateSelected(); $('#ivShowAll').onclick = () => viewer && viewer.showAll();
 
 // ---------- abas ----------
