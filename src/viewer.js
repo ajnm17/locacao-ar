@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as WebIFC from 'web-ifc';
 
+const EDGE_MAX_TRIS = 900000;
 let api = null, ready = null;
 async function getApi() {
   if (api) return api;
@@ -187,12 +188,17 @@ export function createViewer(box, ui) {
         }
         const mat = material(pg.color), m = new THREE.Mesh(geo, mat);
         m.matrixAutoUpdate = false; m.matrix.fromArray(pg.flatTransformation); m.matrixWorld.copy(m.matrix);
-        if (model.tris < 400000) { let eg = edgeCache.get(geo); if (!eg) { eg = new THREE.EdgesGeometry(geo, 28); edgeCache.set(geo, eg); } const ln = new THREE.LineSegments(eg, edgeMat); ln.raycast = () => {}; ln.visible = edgesOn; ln.userData.edge = true; m.add(ln); }
         m.userData.el = el; root.add(m); el.meshes.push(m); el.hex = mat.userData.hex;
       }
       if (el.meshes.length) { V.els.push(el); model.count++; }
     });
     for (const m of root.children) m.updateMatrixWorld(true);
+    // contornos só se o modelo for leve o bastante (senão pesa no celular)
+    model.edges = model.tris < EDGE_MAX_TRIS;
+    if (model.edges) {
+      progress('Desenhando contornos...'); await new Promise((r) => setTimeout(r, 30));
+      for (const m of root.children) { if (m.userData.el.model !== model || m.userData.hasEdge) continue; const geo = m.geometry; let eg = edgeCache.get(geo); if (!eg) { eg = new THREE.EdgesGeometry(geo, 28); edgeCache.set(geo, eg); } const ln = new THREE.LineSegments(eg, edgeMat); ln.raycast = () => {}; ln.visible = edgesOn; ln.userData.edge = true; m.add(ln); }
+    }
     progress(`${file.name}: ${model.count} elementos, ${Math.round(model.tris / 1000)} mil triângulos.`);
     fit('iso'); applyVisibility();
     return model;
