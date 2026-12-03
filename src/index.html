@@ -20,28 +20,55 @@
 <div id="app">
 <aside>
   <section>
-    <h3>1. Escala</h3>
-    <p id="scaleInfo" class="muted">Não calibrada</p>
-    <button id="btnScale">Calibrar com 2 pontos</button>
-    <div id="scaleForm" class="box" hidden>
-      <label>Distância real entre os 2 pontos (m)<input id="scaleDist" type="number" step="0.01" min="0" inputmode="decimal"></label>
-      <div class="row"><button id="scaleOk" class="pri">Aplicar</button><button id="scaleCancel">Cancelar</button></div>
+    <h3>1. Projeto</h3>
+    <div class="row">
+      <label class="btn">IFC elétrico<input type="file" id="fIfcEle" accept=".ifc" multiple hidden></label>
+      <label class="btn">IFC hidrossanitário<input type="file" id="fIfcHid" accept=".ifc" multiple hidden></label>
+      <label class="btn">IFC arquitetura<input type="file" id="fIfcArq" accept=".ifc" multiple hidden></label>
     </div>
-    <p class="hint">Clique nas duas pontas de uma medida conhecida da planta, por exemplo uma cota de 3,00 m.</p>
+    <p id="ifcInfo" class="muted">Nenhum IFC aberto</p>
+    <div class="row"><label class="chk"><input type="checkbox" id="dEle" checked> Elétrica</label><label class="chk"><input type="checkbox" id="dHid" checked> Hidrossanitária</label></div>
+    <div class="row" id="srcRow" hidden><label>Base da planta<select id="srcSel"><option value="pdf">PDF</option><option value="ifc">IFC</option></select></label></div>
+    <div id="pdfTools">
+      <p id="scaleInfo" class="muted">Escala do PDF ainda não calibrada</p>
+      <div class="row"><button id="btnScale">Calibrar escala (2 pontos)</button><button id="btnDetect">Detectar paredes</button></div>
+      <div id="scaleForm" class="box" hidden>
+        <label>Distância real entre os 2 pontos (m)<input id="scaleDist" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        <div class="row"><button id="scaleOk" class="pri">Aplicar</button><button id="scaleCancel">Cancelar</button></div>
+      </div>
+      <p class="hint">No PDF: clique nas pontas de uma cota conhecida (ex.: 3,00 m). A detecção de paredes procura paredes de linha dupla, só retas.</p>
+    </div>
   </section>
   <section>
-    <h3>2. Paredes</h3>
-    <div class="row"><button id="btnWall">Nova parede</button><label class="chk"><input type="checkbox" id="ortho" checked> Ortogonal</label></div>
-    <p class="hint">De frente para a parede, clique primeiro no canto <b>esquerdo (A)</b> e depois no <b>direito (B)</b>, na face da parede.</p>
+    <h3>2. Cômodos</h3>
+    <ul id="roomList" class="list"></ul>
+    <label>Nome do novo cômodo<input id="roomName" placeholder="Ex.: Suíte 1"></label>
+    <button id="btnRoom">Desenhar cômodo na planta</button>
+    <p class="hint">Se o IFC tem cômodos, eles já aparecem aqui. Clique no cômodo em que você está.</p>
+  </section>
+  <section>
+    <h3>3. Paredes do cômodo</h3>
+    <p id="candHint" class="hint">Escolha um cômodo acima.</p>
+    <ul id="candList" class="list"></ul>
+    <details id="candNoneBox" hidden><summary>Paredes sem pontos</summary><ul id="candNone" class="list"></ul></details>
+    <button id="btnUseWalls" class="pri" disabled>Usar paredes marcadas</button>
+    <details>
+      <summary>Marcar uma parede na mão</summary>
+      <div class="row"><button id="btnWall">Nova parede</button><label class="chk"><input type="checkbox" id="ortho" checked> Ortogonal</label></div>
+      <p class="hint">De frente para a parede, clique no canto <b>esquerdo (A)</b> e depois no <b>direito (B)</b>.</p>
+    </details>
+  </section>
+  <section>
+    <h3>4. Paredes escolhidas</h3>
     <ul id="wallList" class="list"></ul>
     <div class="row2">
       <label>Pé-direito (m)<input id="ceil" type="number" step="0.01" min="1" inputmode="decimal"></label>
       <label>Piso local (cm)<input id="floorOff" type="number" step="0.5" inputmode="decimal"></label>
     </div>
-    <p class="hint">Piso local: quanto o piso de hoje está em relação ao piso acabado. Contrapiso 5 cm abaixo = −5. As alturas são corrigidas sozinhas.</p>
+    <p class="hint">Piso local: quanto o piso de hoje está em relação ao piso acabado. Contrapiso 5 cm abaixo = −5.</p>
   </section>
   <section>
-    <h3>3. Pontos da parede ativa</h3>
+    <h3>5. Pontos da parede ativa</h3>
     <div class="row2">
       <label>Tipo<select id="ptType"></select></label>
       <label>Altura (m)<input id="ptH" type="number" step="0.01" inputmode="decimal"></label>
@@ -53,7 +80,7 @@
       <button id="btnPtDist">Adicionar</button>
     </details>
     <ul id="ptList" class="list"></ul>
-    <p class="hint">Alturas padrão até o centro da caixa, pelo piso acabado. Confira sempre com o projeto.</p>
+    <p class="hint">Pontos do IFC já vêm com a altura do projeto. Confira sempre com o projeto.</p>
   </section>
 </aside>
 <main>
@@ -63,7 +90,7 @@
     <button data-v="sim">3D</button>
     <button data-v="ar">AR no celular</button>
   </nav>
-  <div id="modeBar" hidden><span id="modeTxt"></span><button id="modeCancel">Cancelar (Esc)</button></div>
+  <div id="modeBar" hidden><span id="modeTxt"></span><button id="modeDone" class="pri" hidden>Concluir cômodo</button><button id="modeCancel">Cancelar (Esc)</button></div>
   <div id="vPlan" class="view">
     <div id="planBox"><div id="planInner"><canvas id="pdfCv"></canvas><canvas id="ovCv"></canvas></div></div>
     <div id="planEmpty"><p><b>Abra o PDF do projeto</b> (elétrico ou hidrossanitário) para começar.</p><p class="muted">Use um PDF exportado do CAD (vetorial), não escaneado, para a escala ficar precisa.</p></div>
@@ -80,10 +107,10 @@
       <p id="arSupport" class="muted">Verificando suporte...</p>
       <button id="btnAr" class="pri big" disabled>Iniciar AR na parede ativa</button>
       <ol>
-        <li>No celular, abra o app <b>Locação AR</b> e abra o mesmo PDF (ou importe o projeto exportado do computador).</li>
-        <li>Escolha a parede e toque em <b>Iniciar AR</b>.</li>
-        <li>Movimente o celular devagar, apontando para o piso, até o app achar o piso.</li>
-        <li>Mire a cruz no pé da parede no <b>canto A (esquerdo)</b> e toque em Marcar. Depois faça o mesmo no <b>canto B (direito)</b>.</li>
+        <li>Importe o IFC (ou PDF), escolha o <b>cômodo</b> em que você está e marque as <b>paredes</b> que quer usar.</li>
+        <li>Toque em <b>AR</b> na parede (ou em Iniciar AR aqui).</li>
+        <li>Movimente o celular devagar, apontando para o piso, até a cruz ficar verde.</li>
+        <li>Mire a cruz no pé da parede no <b>canto A (esquerdo)</b> e toque em Marcar. Depois faça o mesmo no <b>canto B (direito)</b>. Fique de frente para a parede.</li>
         <li>Confira se a linha laranja cai no pé da parede e se a diferença de comprimento é pequena. Depois risque os pontos.</li>
       </ol>
       <p class="hint">Precisão esperada: de 1 a 5 cm. Parede branca lisa e pouca luz pioram o rastreamento. Realinhe a cada parede e confira as cotas com trena.</p>

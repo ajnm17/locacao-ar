@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
                 val onlyPdf = accept.isNotEmpty() && accept.all { it == ".pdf" || it == "application/pdf" }
                 val intent = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(if (onlyPdf) "application/pdf" else "*/*")
+                if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 return try {
                     pickFile.launch(intent); true
                 } catch (e: Exception) {

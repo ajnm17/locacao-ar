@@ -47,7 +47,9 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
 
     private var wallName = ""
     private var wallLen = 0f
+    private class Ln(val s1: Float, val h1: Float, val s2: Float, val h2: Float, val color: Int)
     private val pts = ArrayList<P>()
+    private val lns = ArrayList<Ln>()
 
     @Volatile private var step = 0 // 0 = falta A, 1 = falta B, 2 = alinhado
     @Volatile private var markRequested = false
@@ -69,6 +71,12 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
                 val p = a.getJSONObject(i)
                 val col = try { Color.parseColor(p.optString("c", "#546e7a")) } catch (e: Exception) { Color.GRAY }
                 pts.add(P(p.optInt("id"), p.optDouble("s").toFloat(), p.optDouble("hl").toFloat(), col, p.optString("t", "#" + p.optInt("id"))))
+            }
+            val ls = o.optJSONArray("lines")
+            if (ls != null) for (i in 0 until ls.length()) {
+                val l = ls.getJSONObject(i)
+                val col = try { Color.parseColor(l.optString("c", "#0288d1")) } catch (e: Exception) { Color.BLUE }
+                lns.add(Ln(l.optDouble("s1").toFloat(), l.optDouble("h1").toFloat(), l.optDouble("s2").toFloat(), l.optDouble("h2").toFloat(), col))
             }
         } catch (e: Exception) {
             Toast.makeText(this, "Dados da parede inválidos", Toast.LENGTH_LONG).show(); finish(); return
@@ -219,6 +227,7 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
         val u = dir
         val marks = ArrayList<OverlayView.Mark>()
         val posts = ArrayList<FloatArray>()
+        val segs = ArrayList<OverlayView.Seg>()
         var base: FloatArray? = null
         if (a != null && u != null) {
             val p0 = project(world(a, u, 0f, 0f)); val p1 = project(world(a, u, wallLen, 0f))
@@ -226,6 +235,10 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
             for (sx in floatArrayOf(0f, wallLen)) {
                 val q0 = project(world(a, u, sx, 0f)); val q1 = project(world(a, u, sx, 0.6f))
                 if (q0 != null && q1 != null) posts.add(floatArrayOf(q0[0], q0[1], q1[0], q1[1]))
+            }
+            for (l in lns) {
+                val q0 = project(world(a, u, l.s1, l.h1)); val q1 = project(world(a, u, l.s2, l.h2))
+                if (q0 != null && q1 != null) segs.add(OverlayView.Seg(q0[0], q0[1], q1[0], q1[1], l.color))
             }
             for (p in pts) {
                 val c = project(world(a, u, p.s, p.h)) ?: continue
@@ -236,7 +249,7 @@ class ArActivity : ComponentActivity(), GLSurfaceView.Renderer {
             }
         }
         val ap = if (a != null && step < 2) project(a) else null
-        overlay.data = OverlayView.Data(aim != null, ap, base, posts, marks, showLabels)
+        overlay.data = OverlayView.Data(aim != null, ap, base, posts, marks, segs, showLabels)
         overlay.postInvalidate()
     }
 

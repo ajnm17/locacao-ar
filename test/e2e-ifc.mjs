@@ -1,0 +1,25 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const p = await b.newPage(); await p.setViewport({ width: 1366, height: 860 });
+const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type()==='error') errs.push('console ' + m.text()); });
+await p.goto('file:///home/user/locacao-ar/dist/index.html');
+const D = '/home/user/locacao-ar/test/';
+await (await p.$('#fIfcArq')).uploadFile(D + 'teste-ele.ifc');   // arq: paredes + cômodos
+await new Promise(r => setTimeout(r, 800));
+await (await p.$('#fIfcEle')).uploadFile(D + 'teste-ele.ifc');
+await new Promise(r => setTimeout(r, 800));
+await (await p.$('#fIfcHid')).uploadFile(D + 'teste-hid.ifc');
+await new Promise(r => setTimeout(r, 1000));
+console.log('rooms:', await p.$$eval('#roomList li', l => l.map(x => x.innerText.replace(/\n/g,' | '))));
+await p.click('#roomList li .t small');
+await new Promise(r => setTimeout(r, 300));
+console.log('cands:', await p.$$eval('#candList li', l => l.map(x => x.innerText.replace(/\n/g,' | '))));
+console.log('hint:', await p.$eval('#candHint', e => e.textContent));
+await p.screenshot({ path: 'shots/ifc-plan.png' });
+await p.click('#btnUseWalls'); await new Promise(r => setTimeout(r, 400));
+console.log('walls:', await p.$$eval('#wallList li', l => l.map(x => x.innerText.replace(/\n/g,' | '))));
+const st = await p.evaluate(() => { const S = window.__locacao.S; const w = S.walls[0]; return { w: w && { a: w.a, b: w.b, len: window.__locacao.wallLen(w) }, pts: w && window.__locacao.wallPts(w).map(q => ({ id: q.id, type: q.type, disc: q.disc, s: +q.s.toFixed(2), d: +q.d.toFixed(2), hl: +q.hl.toFixed(2) })), lines: w && window.__locacao.wallLines(w) }; });
+console.log(JSON.stringify(st));
+await p.click('#tabs button[data-v=wall]'); await new Promise(r => setTimeout(r, 400)); await p.screenshot({ path: 'shots/ifc-wall.png' });
+console.log(errs.join('\n') || 'no errors');
+await b.close();

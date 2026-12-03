@@ -95,3 +95,9 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   #vWall{display:block!important;overflow:visible}
   #wallFig{height:360px}
 }
+
+.list li .t input{width:100%}
+.list li input[type=checkbox]{width:20px;min-height:20px;height:20px}
+#modeBar{flex-wrap:wrap}
+.row button{flex:none}
+[hidden]{display:none!important}
