@@ -38,7 +38,7 @@ const T = (k) => TYPES.find((t) => t.k === k) || TYPES[TYPES.length - 1];
 // ---------- estado ----------
 const KEY = 'locacao-ar-v1';
 const IFC_UPM = 100; // unidades virtuais por metro na planta do IFC
-const blank = () => ({ v: 1, upm: null, walls: [], pts: [], ceil: 2.8, floorOff: 0, active: null, nid: 1, page: 1, pdfName: '', src: 'pdf', ifc: null, rooms: [], roomId: null, disc: { ele: true, hid: true }, pdfCand: null });
+const blank = () => ({ v: 1, upm: null, walls: [], pts: [], ceil: 2.8, floorOff: 0, active: null, nid: 1, page: 1, pdfName: '', src: 'pdf', ifc: null, rooms: [], roomId: null, disc: { ele: true, hid: true }, pdfCand: null, reg: null });
 let S = blank();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.v === 1) S = Object.assign(blank(), j); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Não deu para salvar automaticamente (projeto grande). Use Exportar projeto.'); } };
@@ -58,6 +58,12 @@ const hLocal = (p) => p.h - (Number(S.floorOff) || 0) / 100;
 const discOn = (d) => !d || S.disc[d] !== false;
 const wallPts = (w) => S.pts.filter((p) => p.wallId === w.id && discOn(p.disc)).map((p) => ({ ...p, ...proj(w, p), hl: hLocal(p) })).sort((a, b) => a.s - b.s);
 const V = (x, y) => ({ x: (x - S.ifc.ox) * IFC_UPM, y: (S.ifc.oy - y) * IFC_UPM }); // mundo (m) -> planta virtual
+// posição (planta virtual / PDF) de um ponto do IFC: no PDF usa o alinhamento feito pelo usuário
+const P = (x, y) => {
+  if (S.src === 'pdf' && S.reg) { const r = S.reg, ux = x - r.w[0], uy = -(y - r.w[1]), cs = Math.cos(r.th), sn = Math.sin(r.th); return { x: r.p.x + r.s * (cs * ux - sn * uy), y: r.p.y + r.s * (sn * ux + cs * uy) }; }
+  return V(x, y);
+};
+const ifcUsable = () => !!(S.ifc && S.ifc.init && (S.src === 'ifc' || (S.src === 'pdf' && S.reg)));
 const wallVisible = (w) => (w.src || 'pdf') === S.src && (S.src === 'ifc' || (w.page || 1) === S.page);
 
 let toastT;
@@ -113,6 +119,21 @@ async function render() {
   pdfCv.width = off.width; pdfCv.height = off.height; pdfCv.style.width = cw; pdfCv.style.height = chh;
   pdfCv.getContext('2d').drawImage(off, 0, 0);
 }
+function drawIfcItems(c, px, toXY, labels) {
+  c.lineCap = 'round';
+  for (const it of S.ifc.items) {
+    if (!discOn(it.disc) || !it.seg) continue;
+    const a = toXY(it.seg[0], it.seg[1]), b = toXY(it.seg[3], it.seg[4]);
+    c.strokeStyle = pipeColor(it); c.lineWidth = 3 * px; c.globalAlpha = 0.8; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.globalAlpha = 1;
+  }
+  let li = 0;
+  for (const it of S.ifc.items) {
+    if (it.seg || !discOn(it.disc)) continue;
+    const p = toXY(it.x, it.y); c.fillStyle = T(ptType(it)).c; c.strokeStyle = '#fff'; c.lineWidth = 1.5 * px;
+    c.beginPath(); c.arc(p.x, p.y, 6 * px, 0, 7); c.fill(); c.stroke();
+    if (labels && it.kind !== 'other') { c.font = `${11 * px}px system-ui`; c.fillStyle = '#16181d'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(it.name.slice(0, 26), p.x + 9 * px, p.y + ((li++ % 3) - 1) * 13 * px); }
+  }
+}
 function renderIfc() {
   if (!hasBase()) return;
   const sz = ifcSize(); pw = sz.w; ph = sz.h;
@@ -129,16 +150,7 @@ function renderIfc() {
   for (let y = 0; y <= ph; y += IFC_UPM) { c.strokeStyle = Math.round(y / IFC_UPM) % 5 ? '#eef0f3' : '#d9dde3'; c.beginPath(); c.moveTo(0, y); c.lineTo(pw, y); c.stroke(); }
   c.lineCap = 'butt'; c.strokeStyle = '#9aa1ab';
   for (const w of S.ifc.walls) { const a = V(w.a[0], w.a[1]), b = V(w.b[0], w.b[1]); c.lineWidth = Math.max(w.t * IFC_UPM, 2 * px); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
-  c.lineCap = 'round';
-  for (const it of S.ifc.items) {
-    if (!discOn(it.disc)) continue;
-    if (it.seg) { const a = V(it.seg[0], it.seg[1]), b = V(it.seg[3], it.seg[4]); c.strokeStyle = pipeColor(it); c.lineWidth = 2 * px; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
-  }
-  for (const it of S.ifc.items) {
-    if (it.seg || !discOn(it.disc)) continue;
-    const p = V(it.x, it.y); c.fillStyle = T(ptType(it)).c; c.strokeStyle = '#fff'; c.lineWidth = px;
-    c.beginPath(); c.arc(p.x, p.y, 4 * px, 0, 7); c.fill(); c.stroke();
-  }
+  drawIfcItems(c, px, V, true);
   draw();
 }
 function setZoom(z, cx, cy) {
@@ -176,6 +188,7 @@ function draw() {
     const m = r.poly.reduce((t, p) => ({ x: t.x + p.x / r.poly.length, y: t.y + p.y / r.poly.length }), { x: 0, y: 0 });
     label(c, r.name, { x: m.x, y: m.y + 8 * px }, act ? '#ea5b0c' : '#1d5fd1', px, true);
   }
+  if (S.src === 'pdf' && S.reg && S.ifc && S.ifc.init) drawIfcItems(c, px, P, true);
   // paredes candidatas do cômodo ativo
   for (const k of candList) {
     const used = !!k.used, on = candChecked.has(k.key) && !used;
@@ -246,6 +259,7 @@ function setMode(m) {
     scaleDist: () => 'Digite a distância real ao lado e clique em Aplicar',
     wall: () => (mode.pts.length ? 'Clique no canto B (direito) da parede' : 'Clique no canto A (esquerdo) da parede'),
     room: () => 'Clique nos cantos do cômodo, em volta. Quando terminar, clique em Concluir cômodo (' + mode.pts.length + ' cantos)',
+    reg: () => 'Clique no PDF onde está: ' + mode.names[mode.pts.length] + ' (' + (mode.pts.length + 1) + ' de 2)',
     pt: () => 'Clique nos pontos da ' + (activeWall()?.name || 'parede') + ' (' + T($('#ptType').value).n + ')',
   };
   $('#modeBar').hidden = !m; if (m) $('#modeTxt').textContent = msgs[m.k]();
@@ -294,6 +308,7 @@ function onPlanClick(p) {
       toast(w.name + ' criada' + (curUpm() ? ' (' + fmt(wallLen(w)) + ' m)' : ''));
     } else setMode(mode);
   } else if (mode.k === 'room') { mode.pts.push(p); setMode(mode); }
+  else if (mode.k === 'reg') { mode.pts.push(p); if (mode.pts.length === 2) finishReg(); else setMode(mode); }
   else if (mode.k === 'pt') addPoint(p);
 }
 
@@ -415,6 +430,8 @@ function ptType(it) {
     case 'light': return 'lp';
     case 'data': return 'dt';
     case 'sanitary': return /chuveiro|ducha|shower/.test(n) ? 'ch' : 'ps';
+    case 'shower': return 'ch';
+    case 'tap': return 'af';
     case 'waste': return 'es';
     case 'valve': return 'rg';
     default: return 'ou';
@@ -456,6 +473,7 @@ function addIfc(r, name, disc) {
   }
   I.files.push({ name, disc, pts: items.filter((i) => !i.seg).length, pipes: items.filter((i) => i.seg).length, walls: walls.length });
   I.items.push(...items); I.walls.push(...walls);
+  I.inferred = I.walls.length ? [] : inferWalls(I.items);
   let nr = 0;
   for (const sp of r.spaces) {
     const poly = sp.poly.map((q) => V(q[0], q[1]));
@@ -469,8 +487,10 @@ function addIfc(r, name, disc) {
 const centroid = (poly) => ({ x: poly.reduce((t, p) => t + p.x / poly.length, 0), y: poly.reduce((t, p) => t + p.y / poly.length, 0) });
 
 function candWalls() {
-  if (S.src === 'ifc') return S.ifc ? S.ifc.walls.map((w) => ({ key: 'i' + w.uid, a: V(w.a[0], w.a[1]), b: V(w.b[0], w.b[1]), t: w.t, h: w.h, zb: w.zb })) : [];
-  return S.pdfCand && S.pdfCand.page === S.page ? S.pdfCand.walls.map((w, i) => ({ key: 'p' + i, a: w.a, b: w.b, t: w.t, h: S.ceil })) : [];
+  if (S.src === 'ifc') return S.ifc ? [...S.ifc.walls, ...(S.ifc.walls.length ? [] : S.ifc.inferred || [])].map((w) => ({ key: 'i' + w.uid, a: V(w.a[0], w.a[1]), b: V(w.b[0], w.b[1]), t: w.t, h: w.h, zb: w.zb })) : [];
+  const fromPdf = S.pdfCand && S.pdfCand.page === S.page ? S.pdfCand.walls.map((w, i) => ({ key: 'p' + i, a: w.a, b: w.b, t: w.t, h: S.ceil })) : [];
+  const fromIfc = S.reg && S.ifc ? [...S.ifc.walls, ...(S.ifc.walls.length ? [] : S.ifc.inferred || [])].map((w) => ({ key: 'i' + w.uid, a: P(w.a[0], w.a[1]), b: P(w.b[0], w.b[1]), t: w.t, h: w.h, zb: w.zb })) : [];
+  return [...fromPdf, ...fromIfc];
 }
 // Orienta a parede para quem está DENTRO do cômodo, de frente para ela: canto A à esquerda, B à direita.
 function orientWall(room, cw) {
@@ -497,10 +517,10 @@ function orientWall(room, cw) {
 }
 function faceItems(w) {
   const L = wallLen(w), t = w.t || 0.15, out = [];
-  if (!S.ifc) return out;
+  if (!ifcUsable()) return out;
   for (const it of S.ifc.items) {
     if (it.seg || !discOn(it.disc)) continue;
-    const pr = proj(w, V(it.x, it.y));
+    const pr = proj(w, P(it.x, it.y));
     if (pr.s < -0.1 || pr.s > L + 0.1 || pr.d < -t / 2 - 0.03 || pr.d > 0.4) continue;
     if (w.zb != null && (it.z < w.zb - 0.15 || it.z > w.zb + (w.h || 3) + 0.3)) continue;
     out.push(it);
@@ -508,15 +528,16 @@ function faceItems(w) {
   return out;
 }
 function wallLines(w) {
-  if (!S.ifc || (w.src || 'pdf') !== 'ifc') return [];
+  if (!ifcUsable() || (w.src || 'pdf') !== S.src) return [];
   const L = wallLen(w), t = w.t || 0.15, off = (Number(S.floorOff) || 0) / 100, out = [];
   for (const it of S.ifc.items) {
     if (!it.seg || !discOn(it.disc)) continue;
     if (w.zb != null && (it.z < w.zb - 0.15 || it.z > w.zb + (w.h || 3) + 0.3)) continue;
-    const a = proj(w, V(it.seg[0], it.seg[1])), b = proj(w, V(it.seg[3], it.seg[4]));
+    const a = proj(w, P(it.seg[0], it.seg[1])), b = proj(w, P(it.seg[3], it.seg[4]));
     const ok = (q) => q.d >= -t / 2 - 0.05 && q.d <= 0.3;
     if (!ok(a) || !ok(b)) continue;
     let s1 = a.s, s2 = b.s, h1 = it.seg[2] - off, h2 = it.seg[5] - off;
+    if (Math.max(h1, h2) < -0.02) continue; // enterrado no piso: não aparece na parede
     if ((s1 < -0.05 && s2 < -0.05) || (s1 > L + 0.05 && s2 > L + 0.05)) continue;
     const clip = (sa, ha, sb, hb, lim) => (sb === sa ? [lim, ha] : [lim, ha + ((hb - ha) * (lim - sa)) / (sb - sa)]);
     if (s1 < 0) [s1, h1] = clip(a.s, h1, b.s, h2, 0); if (s2 < 0) [s2, h2] = clip(b.s, h2, a.s, h1, 0);
@@ -525,22 +546,67 @@ function wallLines(w) {
   }
   return out;
 }
+function inferWalls(items) {
+  const ev = { H: [], V: [] };
+  items.forEach((it, idx) => {
+    if (!discOn(it.disc)) return;
+    if (!it.seg) { if (it.kind === 'other') return; ev.H.push({ c: it.y, lo: it.x, hi: it.x, term: 1, id: idx }); ev.V.push({ c: it.x, lo: it.y, hi: it.y, term: 1, id: idx }); return; }
+    const [x1, y1, z1, x2, y2, z2] = it.seg, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), dz = Math.abs(z2 - z1), hm = (z1 + z2) / 2;
+    if (len < 0.06 && dz > 0.25) { ev.H.push({ c: y1, lo: x1, hi: x1, id: idx }); ev.V.push({ c: x1, lo: y1, hi: y1, id: idx }); }
+    else if (len > 0.15 && dz < 0.05 && hm > 0.05 && hm < 2.7) {
+      if (Math.abs(dy) < 0.04) ev.H.push({ c: (y1 + y2) / 2, lo: Math.min(x1, x2), hi: Math.max(x1, x2), id: idx });
+      else if (Math.abs(dx) < 0.04) ev.V.push({ c: (x1 + x2) / 2, lo: Math.min(y1, y2), hi: Math.max(y1, y2), id: idx });
+    }
+  });
+  const out = [];
+  for (const [dir, list] of Object.entries(ev)) {
+    list.sort((p, q) => p.c - q.c);
+    let grp = [];
+    const flush = () => {
+      const ids = new Set(grp.map((g) => g.id)), terms = grp.filter((g) => g.term).length;
+      const lo = Math.min(...grp.map((g) => g.lo)), hi = Math.max(...grp.map((g) => g.hi));
+      if (grp.length && ids.size >= 2 && terms >= 1 && (hi - lo >= 0.4 || terms >= 2)) {
+        const c = grp.reduce((t, g) => t + g.c, 0) / grp.length, a = lo - 0.25, b = hi + 0.25;
+        out.push({ uid: 'inf' + out.length, name: 'Parede sugerida', t: 0.15, h: 2.8, zb: null, weight: ids.size, a: dir === 'H' ? [a, c] : [c, a], b: dir === 'H' ? [b, c] : [c, b] });
+      }
+      grp = [];
+    };
+    for (const g of list) { if (grp.length && g.c - grp[grp.length - 1].c > 0.06) flush(); grp.push(g); }
+    flush();
+  }
+  return out.sort((p, q) => q.weight - p.weight).slice(0, 12);
+}
+// Sem cômodo: quem está de frente vê os pontos, então o lado com mais pontos é o lado do usuário.
+function orientFree(cw) {
+  const up = curUpm(), a = cw.a, b = cw.b, L = dist(a, b); if (!up || L < 1) return null;
+  const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L; let pos = 0, neg = 0;
+  if (ifcUsable()) for (const it of S.ifc.items) {
+    if (it.seg || !discOn(it.disc) || it.kind === 'other') continue;
+    const p = P(it.x, it.y), dx = p.x - a.x, dy = p.y - a.y, s = (dx * ux + dy * uy) / up, d = (ux * dy - uy * dx) / up;
+    if (s < -0.1 || s > L / up + 0.1 || Math.abs(d) > 0.4) continue;
+    d > 0 ? pos++ : neg++;
+  }
+  return neg > pos ? { A: b, B: a } : { A: a, B: b };
+}
 let candList = [], candChecked = new Set(), candRoom = null;
 const activeRoom = () => S.rooms.find((r) => r.id === S.roomId);
 function computeCands() {
   const room = activeRoom(); candList = [];
-  if (!room || room.src !== S.src || !curUpm()) { candRoom = null; return; }
+  const free = !room || room.src !== S.src;
+  if (!curUpm() || (free && !ifcUsable())) { candRoom = null; return; }
   const out = [];
   for (const cw of candWalls()) {
-    const o = orientWall(room, cw); if (!o) continue;
+    const o = free ? orientFree(cw) : orientWall(room, cw); if (!o) continue;
     const w = { src: S.src, a: o.A, b: o.B, t: cw.t, h: cw.h, zb: cw.zb, page: S.page };
-    const items = S.src === 'ifc' ? faceItems(w) : [], lines = S.src === 'ifc' ? wallLines(w) : [];
-    const used = S.walls.find((x) => x.room === room.id && x.cand === cw.key);
+    const items = ifcUsable() ? faceItems(w) : [], lines = ifcUsable() ? wallLines(w) : [];
+    const used = S.walls.find((x) => x.room === (room ? room.id : null) && x.cand === cw.key && x.src === S.src);
+    if (free && !items.length && !lines.length) continue;
     out.push({ key: cw.key, w, items, lines, len: wallLen(w), used });
   }
   out.sort((x, y) => (y.items.length + y.lines.length) - (x.items.length + x.lines.length) || y.len - x.len);
   candList = out;
-  if (candRoom !== room.id) { candRoom = room.id; candChecked = new Set(out.filter((k) => !k.used && (S.src === 'pdf' || k.items.length + k.lines.length > 0)).map((k) => k.key)); }
+  const rk = room && !free ? room.id : 'free:' + S.src;
+  if (candRoom !== rk) { candRoom = rk; candChecked = new Set(out.filter((k) => !k.used && (S.src === 'pdf' || k.items.length + k.lines.length > 0)).map((k) => k.key)); }
 }
 function finishRoom() {
   if (!mode || mode.k !== 'room') return;
@@ -556,18 +622,50 @@ function focusRoom(room) {
   planBox.scrollLeft = c.x * zoom + 16 - planBox.clientWidth / 2; planBox.scrollTop = c.y * zoom + 16 - planBox.clientHeight / 2;
 }
 function useCands() {
-  const room = activeRoom(); if (!room) return toast('Escolha um cômodo.');
+  const room = activeRoom() && activeRoom().src === S.src ? activeRoom() : null;
   const picks = candList.filter((k) => candChecked.has(k.key) && !k.used);
   if (!picks.length) return toast('Marque pelo menos uma parede.');
   let first = null;
   for (const k of picks) {
-    const n = S.walls.filter((w) => w.room === room.id).length + 1;
-    const w = { id: S.nid++, name: `${room.name} · parede ${n}`, a: k.w.a, b: k.w.b, page: S.page, src: S.src, room: room.id, cand: k.key, t: k.w.t, h: k.w.h, zb: k.w.zb };
+    const n = S.walls.filter((w) => w.room === (room ? room.id : null) && (w.src || 'pdf') === S.src).length + 1;
+    const w = { id: S.nid++, name: `${room ? room.name : 'Parede'} · ${room ? 'parede ' : ''}${n}`, a: k.w.a, b: k.w.b, page: S.page, src: S.src, room: room ? room.id : null, cand: k.key, t: k.w.t, h: k.w.h, zb: k.w.zb };
     S.walls.push(w); first = first || w;
-    for (const it of k.items) { const p = V(it.x, it.y); S.pts.push({ id: S.nid++, wallId: w.id, type: ptType(it), x: p.x, y: p.y, h: it.hl, ifcUid: it.uid, disc: it.disc }); }
+    for (const it of k.items) { const p = P(it.x, it.y); S.pts.push({ id: S.nid++, wallId: w.id, type: ptType(it), x: p.x, y: p.y, h: it.hl, ifcUid: it.uid, disc: it.disc }); }
   }
   S.active = first.id; save(); refresh();
   toast(picks.length + (picks.length > 1 ? ' paredes prontas.' : ' parede pronta.') + ' Agora calibre e use o AR.');
+}
+
+// ---------- alinhar o IFC com o PDF (2 peças em comum) ----------
+const refItems = () => (S.ifc ? S.ifc.items.filter((it) => !it.seg && it.kind !== 'other') : []);
+function fillRegSelects() {
+  const its = refItems(), key = its.map((i) => i.uid).join(',');
+  if ($('#regA').dataset.key === key) return; $('#regA').dataset.key = key;
+  const opt = (it) => `<option value="${it.uid}">${esc(it.name.slice(0, 30))} (x ${fmt(it.x, 1)} · y ${fmt(it.y, 1)})</option>`;
+  $('#regA').innerHTML = $('#regB').innerHTML = its.map(opt).join('');
+  if (its.length > 1) { // sugere as 2 peças mais afastadas
+    let best = -1, a = 0, b = 1;
+    for (let i = 0; i < its.length; i++) for (let j = i + 1; j < its.length; j++) { const d = Math.hypot(its[i].x - its[j].x, its[i].y - its[j].y); if (d > best) { best = d; a = i; b = j; } }
+    $('#regA').value = its[a].uid; $('#regB').value = its[b].uid;
+  }
+}
+$('#btnReg').onclick = () => {
+  if (!page) return toast('Abra o PDF primeiro.');
+  const A = refItems().find((i) => i.uid === $('#regA').value), B = refItems().find((i) => i.uid === $('#regB').value);
+  if (!A || !B || A.uid === B.uid) return toast('Escolha duas peças diferentes.');
+  if (Math.hypot(A.x - B.x, A.y - B.y) < 0.5) return toast('As duas peças estão muito perto. Escolha peças mais afastadas (mais de 0,5 m).');
+  setMode({ k: 'reg', pts: [], A, B, names: [A.name, B.name] });
+};
+function finishReg() {
+  const { A, B, pts } = mode, ux = B.x - A.x, uy = -(B.y - A.y), px = pts[1].x - pts[0].x, py = pts[1].y - pts[0].y;
+  const s = Math.hypot(px, py) / Math.hypot(ux, uy), th = Math.atan2(py, px) - Math.atan2(uy, ux);
+  S.reg = { s, th, w: [A.x, A.y], p: { x: pts[0].x, y: pts[0].y }, a: A.name, b: B.name };
+  S.upm = s; S.scaleLine = null; S.pdfCand = null; candRoom = null;
+  // pontos já criados no PDF a partir do IFC precisam seguir o novo alinhamento
+  const ids = new Set(S.walls.filter((w) => (w.src || 'pdf') === 'pdf' && w.cand).map((w) => w.id));
+  S.walls = S.walls.filter((w) => !ids.has(w.id)); S.pts = S.pts.filter((p) => !ids.has(p.wallId)); if (ids.has(S.active)) S.active = null;
+  save(); setMode(null); refresh();
+  toast('IFC alinhado ao PDF. Escala: 1 m = ' + fmt(s, 1) + ' unidades do PDF. Confira se as peças caíram em cima dos desenhos.');
 }
 
 // ---------- PDF: detecção de paredes (experimental) ----------
@@ -621,7 +719,7 @@ async function detectPdfWalls() {
   };
   const walls = [...pairs(Hs).map((m) => ({ a: { x: m.lo, y: m.c }, b: { x: m.hi, y: m.c }, t: m.t })), ...pairs(Vs).map((m) => ({ a: { x: m.c, y: m.lo }, b: { x: m.c, y: m.hi }, t: m.t }))];
   S.pdfCand = { page: S.page, walls }; save(); candRoom = null; refresh();
-  toast(walls.length ? walls.length + ' possíveis paredes encontradas (só retas na horizontal e vertical). Confira na planta.' : 'Não achei paredes desenhadas com linhas duplas. Use "Nova parede" para marcar na mão.');
+  toast(walls.length ? walls.length + ' possíveis paredes encontradas (só retas na horizontal e vertical). Confira na planta.' : segs.length < 40 ? 'Este PDF é uma imagem (sem linhas de desenho), então não dá para achar as paredes sozinho. Use as paredes sugeridas pelo IFC ou marque na mão.' : 'Não achei paredes desenhadas com linhas duplas. Use "Nova parede" para marcar na mão.');
 }
 
 // ---------- listas laterais ----------
@@ -632,7 +730,11 @@ function refresh() {
   $('#srcSel').value = S.src;
   $('#ifcInfo').textContent = S.ifc && S.ifc.init ? S.ifc.files.map((f) => ({ ele: 'Elétrico', hid: 'Hidrossanitário', arq: 'Arquitetura' }[f.disc] + ': ' + f.name)).join(' · ') : 'Nenhum IFC aberto';
   $('#dEle').checked = S.disc.ele !== false; $('#dHid').checked = S.disc.hid !== false;
+  const regOn = !ifcOn && !!(S.ifc && S.ifc.init && refItems().length > 1);
+  $('#regBox').hidden = !regOn; if (regOn) fillRegSelects();
+  $('#regInfo').textContent = S.reg ? 'Alinhado com ' + S.reg.a + ' e ' + S.reg.b + '.' : 'Ainda não alinhado.';
   $('#scaleInfo').textContent = S.upm ? 'Escala calibrada: 1 m = ' + fmt(S.upm, 1) + ' unidades do PDF' : 'Escala do PDF ainda não calibrada';
+  if (S.reg) $('#scaleInfo').textContent = 'Escala vinda do alinhamento: 1 m = ' + fmt(S.upm, 1) + ' unidades do PDF';
   $('#planEmpty').hidden = hasBase();
   $('#ceil').value = S.ceil; $('#floorOff').value = S.floorOff;
   computeCands();
@@ -642,11 +744,11 @@ function refresh() {
     <span class="t"><input value="${esc(r.name)}" aria-label="Nome do cômodo"><small>${S.walls.filter((w) => w.room === r.id).length} paredes escolhidas</small></span>
     <button class="del" title="Apagar cômodo">Apagar</button></li>`).join('') || `<p class="hint">${ifcOn ? 'Este IFC não trouxe cômodos (IfcSpace).' : 'Nenhum cômodo ainda.'} Escreva o nome e clique em Desenhar cômodo.</p>`;
   const room = activeRoom();
-  const hasPts = (k) => !ifcOn || k.items.length + k.lines.length > 0;
+  const hasPts = (k) => !ifcUsable() || k.items.length + k.lines.length > 0;
   const withPts = candList.filter(hasPts), without = candList.filter((k) => !hasPts(k));
   const li = (k, i) => `<li data-key="${k.key}"><input type="checkbox" ${k.used ? 'checked disabled' : candChecked.has(k.key) ? 'checked' : ''} aria-label="Usar esta parede">
       <span class="t">${k.used ? '✓ ' : ''}Parede ${i + 1} · ${fmt(k.len)} m<small>${k.items.length} pontos${k.lines.length ? ' · ' + k.lines.length + ' tubulações' : ''}${k.used ? ' · já escolhida' : ''}</small></span></li>`;
-  $('#candHint').textContent = !room ? 'Escolha um cômodo acima.' : !curUpm() ? 'Calibre a escala do PDF primeiro.' : !candList.length ? (ifcOn ? 'Não achei paredes do IFC em volta deste cômodo.' : 'Use Detectar paredes no PDF ou marque a parede na mão.') : ifcOn ? 'Marquei as paredes que têm pontos. Os outros ficam escondidos.' : 'Marque as paredes que quer usar.';
+  $('#candHint').textContent = !room && !ifcUsable() ? 'Escolha um cômodo acima.' : !room ? 'Sem cômodo escolhido: mostro as paredes que têm pontos. Elas valem para quem está de frente para os pontos.' : !curUpm() ? 'Calibre a escala do PDF primeiro.' : !candList.length ? (ifcOn ? 'Não achei paredes do IFC em volta deste cômodo.' : 'Use Detectar paredes no PDF ou marque a parede na mão.') : ifcOn ? 'Marquei as paredes que têm pontos. Os outros ficam escondidos.' : 'Marque as paredes que quer usar.';
   $('#candList').innerHTML = withPts.map((k, i) => li(k, i)).join('');
   $('#candNone').innerHTML = without.map((k, i) => li(k, withPts.length + i)).join('');
   $('#candNoneBox').hidden = !without.length;
@@ -671,7 +773,13 @@ function refresh() {
   if (view === 'ar') arInfo();
 }
 async function fitAndRender() {
-  if (S.src === 'ifc' && hasBase()) { zoom = Math.max(0.05, (planBox.clientWidth - 40) / ifcSize().w); renderIfc(); }
+  if (S.src === 'ifc' && hasBase()) { const sz = ifcSize();
+    const core = S.ifc.items.filter((it) => !it.seg && it.kind !== 'other').map((it) => V(it.x, it.y));
+    const pts = core.length > 1 ? core : S.ifc.items.filter((it) => !it.seg).map((it) => V(it.x, it.y));
+    let x0 = 0, y0 = 0, x1 = sz.w, y1 = sz.h;
+    if (pts.length) { const m = 1.5 * IFC_UPM; x0 = Math.max(0, Math.min(...pts.map((q) => q.x)) - m); x1 = Math.min(sz.w, Math.max(...pts.map((q) => q.x)) + m); y0 = Math.max(0, Math.min(...pts.map((q) => q.y)) - m); y1 = Math.min(sz.h, Math.max(...pts.map((q) => q.y)) + m); }
+    zoom = Math.max(0.05, Math.min((planBox.clientWidth - 40) / (x1 - x0), (planBox.clientHeight - 40) / (y1 - y0), 6)); renderIfc();
+    planBox.scrollLeft = ((x0 + x1) / 2) * zoom + 16 - planBox.clientWidth / 2; planBox.scrollTop = ((y0 + y1) / 2) * zoom + 16 - planBox.clientHeight / 2; }
   else if (page) await loadPage(true);
 }
 

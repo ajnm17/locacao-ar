@@ -7,10 +7,22 @@ const TERMINALS = {
   IFCSANITARYTERMINAL: 'sanitary', IFCWASTETERMINAL: 'waste', IFCSTACKTERMINAL: 'waste', IFCVALVE: 'valve',
   IFCFLOWTERMINAL: 'other', IFCSENSOR: 'other', IFCALARM: 'other', IFCFIRESUPPRESSIONTERMINAL: 'other',
 };
-const PIPES = new Set(['IFCPIPESEGMENT', 'IFCCABLESEGMENT', 'IFCCABLECARRIERSEGMENT', 'IFCDUCTSEGMENT']);
+const PIPES = new Set(['IFCPIPESEGMENT', 'IFCFLOWSEGMENT', 'IFCCABLESEGMENT', 'IFCCABLECARRIERSEGMENT', 'IFCDUCTSEGMENT']);
 const WALLS = new Set(['IFCWALL', 'IFCWALLSTANDARDCASE']);
 const WANT = new Set([...Object.keys(TERMINALS), ...PIPES, ...WALLS, 'IFCSPACE', 'IFCPROJECT', 'IFCRELCONTAINEDINSPATIALSTRUCTURE']);
 
+// Revit/IFC2x3 exporta quase tudo como IFCFLOWTERMINAL: o nome em português diz o que é.
+function kindByName(name, kind) {
+  const n = String(name).toLowerCase();
+  if (kind !== 'other' && kind !== 'sanitary') return kind;
+  if (/chuveiro|ducha(?! higi)/.test(n)) return 'shower';
+  if (/higi[eê]nica|torneira|flex[ií]vel|metais|misturador/.test(n)) return 'tap';
+  if (/ralo|sifonada|sif[aã]o|esg[_ ]|caixa sifon/.test(n)) return 'waste';
+  if (/bacia|vaso|lavat[oó]rio|cuba|pia\b|tanque|bid[eê]|mict[oó]rio|sanit/.test(n)) return 'sanitary';
+  if (/registro|v[aá]lvula|reg_/.test(n)) return 'valve';
+  return kind;
+}
+const shortName = (n) => String(n).split(':')[0].replace(/^(UT_|USO_ESG_|ESG_|AF_|AQ_)/, '').trim() || String(n);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -195,7 +207,7 @@ export function parseIfc(text) {
     for (const id of byName.get(cls) || []) {
       try {
       const el = E(id); const P = lp(R(el.a[5])); const w = S(P.o); const si = storeyOf(id);
-      out.items.push({ id, cls, kind, name: String(el.a[2] || el.a[4] || cls), x: w[0], y: w[1], z: w[2], st: si, hl: w[2] - (si >= 0 ? storeys[si].z : 0) });
+      out.items.push({ id, cls, kind: kindByName(el.a[2], kind), name: shortName(el.a[2] || el.a[4] || cls), x: w[0], y: w[1], z: w[2], st: si, hl: w[2] - (si >= 0 ? storeys[si].z : 0) });
       } catch (e) { out.skipped++; }
     }
   }
@@ -206,7 +218,7 @@ export function parseIfc(text) {
       let a = axisCurve(el, P), b;
       if (a) { b = a[1]; a = a[0]; } else { const ex = extrusion(el, P); if (!ex) { out.skipped++; continue; } a = ex.c0; b = ex.c1; }
       const A = S(a), B = S(b); const si = storeyOf(id); const z0 = si >= 0 ? storeys[si].z : 0;
-      out.items.push({ id, cls, kind: cls === 'IFCPIPESEGMENT' ? 'pipe' : cls === 'IFCCABLESEGMENT' ? 'cable' : 'other-seg', name: String(el.a[2] || el.a[4] || cls), x: A[0], y: A[1], z: A[2], st: si, hl: A[2] - z0, seg: [A[0], A[1], A[2] - z0, B[0], B[1], B[2] - z0] });
+      out.items.push({ id, cls, kind: cls === 'IFCCABLESEGMENT' ? 'cable' : (cls === 'IFCPIPESEGMENT' || cls === 'IFCFLOWSEGMENT') ? 'pipe' : 'other-seg', name: String(el.a[2] || el.a[4] || cls), sys: String(el.a[2] || '').split(':')[1] || '', x: A[0], y: A[1], z: A[2], st: si, hl: A[2] - z0, seg: [A[0], A[1], A[2] - z0, B[0], B[1], B[2] - z0] });
       } catch (e) { out.skipped++; }
     }
   }

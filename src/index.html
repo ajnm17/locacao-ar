@@ -36,6 +36,14 @@
         <label>Distância real entre os 2 pontos (m)<input id="scaleDist" type="number" step="0.01" min="0" inputmode="decimal"></label>
         <div class="row"><button id="scaleOk" class="pri">Aplicar</button><button id="scaleCancel">Cancelar</button></div>
       </div>
+      <div id="regBox" class="box" hidden>
+        <b>Juntar IFC e PDF</b>
+        <p class="hint">Escolha 2 peças bem afastadas e clique onde elas estão desenhadas no PDF. O app calcula a escala e o encaixe sozinho.</p>
+        <label>Peça 1<select id="regA"></select></label>
+        <label>Peça 2<select id="regB"></select></label>
+        <button id="btnReg">Marcar as 2 peças no PDF</button>
+        <p id="regInfo" class="hint"></p>
+      </div>
       <p class="hint">No PDF: clique nas pontas de uma cota conhecida (ex.: 3,00 m). A detecção de paredes procura paredes de linha dupla, só retas.</p>
     </div>
   </section>
