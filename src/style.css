@@ -1,0 +1,97 @@
+:root{--bg:#f4f5f7;--pan:#fff;--ink:#16181d;--mut:#5f6673;--line:#d9dde3;--acc:#ea5b0c;--acc2:#1d5fd1;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,.btn,select,input{font:inherit;color:inherit}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;white-space:nowrap}
+button:hover,.btn:hover{border-color:#9aa3b0}
+button:disabled{opacity:.5;cursor:default}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+button.big{min-height:48px;font-size:17px;padding:0 20px}
+input,select{min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff;width:100%;font-size:16px}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--pan);border-bottom:1px solid var(--line)}
+.logo{font-size:17px;margin-right:6px}
+.grp{display:inline-flex;align-items:center;gap:6px}
+.grp select{width:auto}
+#zLbl{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+.sp{flex:1}
+.muted{color:var(--mut)}
+.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+#app{flex:1;display:grid;grid-template-columns:330px minmax(0,1fr);min-height:0}
+aside{background:var(--pan);border-right:1px solid var(--line);overflow-y:auto;padding:4px 14px 20px}
+section{padding:10px 0 14px;border-bottom:1px solid var(--line)}
+section:last-child{border:0}
+h3{margin:4px 0 8px;font-size:15px}
+label{display:block;font-size:13px;color:var(--mut);margin:6px 0}
+label input,label select{margin-top:3px;color:var(--ink)}
+label.chk{display:inline-flex;align-items:center;gap:6px;margin:0}
+label.chk input{width:auto;min-height:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{background:#fff6ef;border:1px solid #f6c7a6;border-radius:8px;padding:8px;margin-top:8px}
+details{margin:8px 0}
+summary{cursor:pointer;font-size:13px;color:var(--acc2)}
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fff}
+.list li.act{border-color:var(--acc2);box-shadow:0 0 0 1px var(--acc2)}
+.list li .t{font-size:14px;line-height:1.25}
+.list li .t small{display:block;color:var(--mut);font-size:12px}
+.list li .t small.warn{color:#b42318}
+.list li input{width:72px;min-height:30px;padding:0 4px;font-size:14px}
+.list li button{min-height:30px;padding:0 8px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.wl{cursor:pointer}
+.wl .t input{width:100%}
+main{display:flex;flex-direction:column;min-height:0;position:relative}
+#tabs{display:flex;gap:6px;padding:8px 12px;background:var(--pan);border-bottom:1px solid var(--line);overflow-x:auto}
+#modeBar{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#fff1e6;border-bottom:1px solid #f6c7a6;font-weight:600}
+#modeBar[hidden]{display:none}
+.view{flex:1;min-height:0;position:relative}
+.view[hidden]{display:none}
+#planBox{position:absolute;inset:0;overflow:auto;background:#e6e8ec;touch-action:pan-x pan-y}
+#planInner{position:relative;margin:16px;display:inline-block}
+#pdfCv{display:block;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+#ovCv{position:absolute;left:0;top:0;cursor:crosshair}
+#planBox.nav #ovCv{cursor:grab}
+#planEmpty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none}
+#planEmpty[hidden]{display:none}
+#vWall{overflow:auto;padding:12px 16px 24px;background:#fff}
+.wallHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wallHead h2{margin:0;font-size:20px}
+#wallFig{position:relative;height:min(52vh,460px);margin:8px 0 16px}
+#wallFig svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#simBox{position:absolute;inset:0}
+.simHint{position:absolute;left:12px;bottom:10px;margin:0;background:rgba(255,255,255,.85);padding:4px 8px;border-radius:6px}
+#vAr{overflow:auto;padding:16px}
+.arCard{max-width:680px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.arCard h2{margin:0 0 6px;font-size:20px}
+.arCard ol{padding-left:20px}
+.arCard li{margin:6px 0}
+#arOverlay{position:fixed;inset:0;pointer-events:none;font-size:16px}
+#arOverlay[hidden]{display:none}
+#arMsg{position:absolute;left:12px;right:12px;top:12px;background:rgba(0,0,0,.72);color:#fff;padding:10px 12px;border-radius:10px;line-height:1.35}
+.arBtns{position:absolute;left:12px;right:12px;bottom:20px;display:flex;gap:10px;justify-content:center;pointer-events:auto}
+.arBtns button{min-height:48px;padding:0 18px;background:rgba(255,255,255,.92)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16181d;color:#fff;padding:10px 16px;border-radius:10px;z-index:9;max-width:90vw}
+#toast[hidden]{display:none}
+@media(max-width:760px){
+  body{overflow:auto;height:auto}
+  #app{grid-template-columns:1fr;display:flex;flex-direction:column-reverse}
+  aside{border-right:0;border-top:1px solid var(--line);overflow:visible}
+  main{height:72vh}
+}
+@media print{
+  header,aside,#tabs,#modeBar,#btnPrint,#toast{display:none!important}
+  body,html{height:auto;overflow:visible;background:#fff}
+  #app{display:block}
+  main{display:block}
+  .view{display:none!important}
+  #vWall{display:block!important;overflow:visible}
+  #wallFig{height:360px}
+}

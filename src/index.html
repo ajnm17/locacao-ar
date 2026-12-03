@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Locação AR</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <b class="logo">Locação AR</b>
+  <label class="btn pri">Abrir PDF<input type="file" id="fPdf" accept="application/pdf,.pdf" hidden></label>
+  <span id="pdfInfo" class="muted">Nenhum PDF aberto</span>
+  <span class="grp" id="pageGrp" hidden>Página <select id="pageSel"></select></span>
+  <span class="grp"><button id="zOut" title="Diminuir zoom">−</button><span id="zLbl">100%</span><button id="zIn" title="Aumentar zoom">+</button></span>
+  <span class="sp"></span>
+  <button id="btnExp">Exportar projeto</button>
+  <label class="btn">Importar projeto<input type="file" id="fJson" accept=".json,application/json" hidden></label>
+</header>
+<div id="app">
+<aside>
+  <section>
+    <h3>1. Escala</h3>
+    <p id="scaleInfo" class="muted">Não calibrada</p>
+    <button id="btnScale">Calibrar com 2 pontos</button>
+    <div id="scaleForm" class="box" hidden>
+      <label>Distância real entre os 2 pontos (m)<input id="scaleDist" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <div class="row"><button id="scaleOk" class="pri">Aplicar</button><button id="scaleCancel">Cancelar</button></div>
+    </div>
+    <p class="hint">Clique nas duas pontas de uma medida conhecida da planta, por exemplo uma cota de 3,00 m.</p>
+  </section>
+  <section>
+    <h3>2. Paredes</h3>
+    <div class="row"><button id="btnWall">Nova parede</button><label class="chk"><input type="checkbox" id="ortho" checked> Ortogonal</label></div>
+    <p class="hint">De frente para a parede, clique primeiro no canto <b>esquerdo (A)</b> e depois no <b>direito (B)</b>, na face da parede.</p>
+    <ul id="wallList" class="list"></ul>
+    <div class="row2">
+      <label>Pé-direito (m)<input id="ceil" type="number" step="0.01" min="1" inputmode="decimal"></label>
+      <label>Piso local (cm)<input id="floorOff" type="number" step="0.5" inputmode="decimal"></label>
+    </div>
+    <p class="hint">Piso local: quanto o piso de hoje está em relação ao piso acabado. Contrapiso 5 cm abaixo = −5. As alturas são corrigidas sozinhas.</p>
+  </section>
+  <section>
+    <h3>3. Pontos da parede ativa</h3>
+    <div class="row2">
+      <label>Tipo<select id="ptType"></select></label>
+      <label>Altura (m)<input id="ptH" type="number" step="0.01" inputmode="decimal"></label>
+    </div>
+    <button id="btnPt" class="pri">Marcar pontos na planta</button>
+    <details>
+      <summary>Adicionar pela cota</summary>
+      <label>Distância do canto A (m)<input id="ptDist" type="number" step="0.01" inputmode="decimal"></label>
+      <button id="btnPtDist">Adicionar</button>
+    </details>
+    <ul id="ptList" class="list"></ul>
+    <p class="hint">Alturas padrão até o centro da caixa, pelo piso acabado. Confira sempre com o projeto.</p>
+  </section>
+</aside>
+<main>
+  <nav id="tabs">
+    <button data-v="plan" class="on">Planta</button>
+    <button data-v="wall">Parede (cotas)</button>
+    <button data-v="sim">3D</button>
+    <button data-v="ar">AR no celular</button>
+  </nav>
+  <div id="modeBar" hidden><span id="modeTxt"></span><button id="modeCancel">Cancelar (Esc)</button></div>
+  <div id="vPlan" class="view">
+    <div id="planBox"><div id="planInner"><canvas id="pdfCv"></canvas><canvas id="ovCv"></canvas></div></div>
+    <div id="planEmpty"><p><b>Abra o PDF do projeto</b> (elétrico ou hidrossanitário) para começar.</p><p class="muted">Use um PDF exportado do CAD (vetorial), não escaneado, para a escala ficar precisa.</p></div>
+  </div>
+  <div id="vWall" class="view" hidden>
+    <div class="wallHead"><h2 id="wallTitle">Parede</h2><button id="btnPrint">Imprimir</button></div>
+    <div id="wallFig"></div>
+    <div class="scroll"><table id="wallTbl"></table></div>
+  </div>
+  <div id="vSim" class="view" hidden><div id="simBox"></div><p class="hint simHint">Arraste para girar, role para aproximar. A linha laranja é o pé da parede.</p></div>
+  <div id="vAr" class="view" hidden>
+    <div class="arCard">
+      <h2>Projetar na parede com o celular</h2>
+      <p id="arSupport" class="muted">Verificando suporte...</p>
+      <button id="btnAr" class="pri big" disabled>Iniciar AR na parede ativa</button>
+      <ol>
+        <li>No computador, clique em <b>Exportar projeto</b> e passe o arquivo .json para o celular (ou abra o PDF direto no celular).</li>
+        <li>No celular Android, abra este app no <b>Chrome</b> por um endereço <b>https://</b> e clique em <b>Importar projeto</b>.</li>
+        <li>Escolha a parede, toque em <b>Iniciar AR</b> e movimente o celular devagar até aparecer o círculo no piso.</li>
+        <li>Toque no pé da parede no <b>canto A (esquerdo)</b> e depois no <b>canto B (direito)</b>.</li>
+        <li>Confira se a linha laranja cai no pé da parede e se a diferença de comprimento é pequena. Depois risque os pontos.</li>
+      </ol>
+      <p class="hint">Precisão esperada: de 1 a 5 cm. Parede branca lisa e pouca luz pioram o rastreamento. Realinhe a cada parede e confira as cotas com trena.</p>
+    </div>
+  </div>
+</main>
+</div>
+<div id="arOverlay" hidden>
+  <div id="arMsg">Movimente o celular devagar para detectar o piso.</div>
+  <div class="arBtns"><button id="arRealign">Realinhar</button><button id="arLabels">Rótulos</button><button id="arExit">Sair</button></div>
+</div>
+<div id="toast" hidden></div>
+<script type="text/plain" id="pdfWorkerSrc">/*WORKER*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
