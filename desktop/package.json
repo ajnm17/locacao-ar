@@ -1,0 +1,9 @@
+{
+  "name": "locacao-ar",
+  "productName": "Locacao AR",
+  "version": "0.1.0",
+  "description": "Locação de pontos elétricos e hidrossanitários",
+  "main": "main.js",
+  "author": "Adilson",
+  "license": "UNLICENSED"
+}
