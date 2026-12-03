@@ -12,3 +12,4 @@ html = html.replace('/*CSS*/', () => fs.readFileSync('src/style.css', 'utf8'))
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/index.html', html);
 console.log('ok', (html.length/1024/1024).toFixed(2), 'MB');
+fs.writeFileSync('index.html', html);
