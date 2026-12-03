@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Locação AR</title>
+<title>%TITLE%</title>
 <style>/*CSS*/</style>
 </head>
-<body>
-<nav id="mainTabs"><button data-app="loc" class="on">Locação AR</button><button data-app="ifc">Visualizar IFC</button><span id="ver">v0.3.5</span></nav>
+<body class="%VARIANT%">
+<nav id="mainTabs"><b id="appTitle">Visualizador IFC</b><button data-app="loc" class="on">Locação AR</button><button data-app="ifc">Visualizar IFC</button><span id="ver">v%VER%</span></nav>
 <header>
-  <b class="logo">Locação AR</b>
+  <b class="logo">Locação AR <small class="muted">v%VER%</small></b>
   <label class="btn pri">Abrir PDF<input type="file" id="fPdf" accept="application/pdf,.pdf" hidden></label>
   <span id="pdfInfo" class="muted">Nenhum PDF aberto</span>
   <span class="grp" id="pageGrp" hidden>Página <select id="pageSel"></select></span>

@@ -1058,3 +1058,4 @@ if (S.src === 'ifc' && hasBase()) setTimeout(() => fitAndRender().then(refresh),
 planBox.classList.add('nav');
 arInfo();
 window.__locacao = { get viewer() { return viewer; }, get S() { return S; }, wallPts, wallLen, wallLines };
+if (document.body.classList.contains('v-ifc')) showView('ifcview');

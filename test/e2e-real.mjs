@@ -1,7 +1,7 @@
 import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
 const log = (...a) => console.log(...a);
-async function newPage() { const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 1366, height: 860 }); p._errs = []; p.on('pageerror', e => p._errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type()==='error') p._errs.push('console ' + m.text()); }); await p.goto('file:///home/user/locacao-ar/dist/index.html'); return p; }
+async function newPage() { const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 1366, height: 860 }); p._errs = []; p.on('pageerror', e => p._errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type()==='error') p._errs.push('console ' + m.text()); }); await p.goto('file:///home/user/locacao-ar/dist/loc.html'); return p; }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // A) só IFC
 let p = await newPage();

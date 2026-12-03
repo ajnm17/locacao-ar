@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
 const p = await b.newPage(); await p.setViewport({ width: 1366, height: 860 });
 const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type()==='error') errs.push('console ' + m.text()); });
-await p.goto('file:///home/user/locacao-ar/dist/index.html');
+await p.goto('file:///home/user/locacao-ar/dist/loc.html');
 await (await p.$('#fPdf')).uploadFile('/home/user/locacao-ar/test/planta-paredes.pdf');
 await p.waitForFunction(() => document.querySelector('#pdfCv').width > 300, { timeout: 15000 });
 await new Promise(r => setTimeout(r, 800));

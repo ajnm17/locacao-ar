@@ -6,11 +6,15 @@ android {
     namespace = "br.locacao.ar"
     compileSdk = 35
     defaultConfig {
-        applicationId = "br.locacao.ar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.5"
+        versionCode = 9
+        versionName = "0.4.0"
+    }
+    flavorDimensions += "app"
+    productFlavors {
+        create("loc") { dimension = "app"; applicationId = "br.locacao.ar" }
+        create("ifc") { dimension = "app"; applicationId = "br.locacao.ifc" }
     }
     signingConfigs {
         getByName("debug") {
@@ -27,5 +31,5 @@ android {
 dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
-    implementation("com.google.ar:core:1.45.0")
+    "locImplementation"("com.google.ar:core:1.45.0")
 }

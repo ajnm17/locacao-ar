@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const p = await b.newPage(); await p.setViewport({ width: 1366, height: 860 });
 const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type()==='error') errs.push('console ' + m.text()); });
-await p.goto('file:///home/user/locacao-ar/dist/index.html');
+await p.goto('file:///home/user/locacao-ar/dist/loc.html');
 const D = '/home/user/locacao-ar/test/';
 await (await p.$('#fIfcArq')).uploadFile(D + 'teste-ele.ifc');   // arq: paredes + cômodos
 await new Promise(r => setTimeout(r, 800));

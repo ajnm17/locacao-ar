@@ -2,3 +2,4 @@ node_modules/
 dist/
 desktop/app/
 shots/
+/index.html

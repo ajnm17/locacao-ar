@@ -149,3 +149,9 @@ body.viewing header,body.viewing #tabs,body.viewing #modeBar{display:none!import
 #ivQuick button{min-height:38px;padding:0 10px;font-size:14px}
 #qName{font-weight:600;font-size:13px;flex:1 1 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(min-width:761px){#ivQuick{left:316px;right:auto;max-width:calc(100% - 330px)}}
+
+#appTitle{display:none;color:#fff;padding:12px 14px;font-size:16px}
+body.v-loc #mainTabs{display:none}
+body.v-ifc #mainTabs button{display:none}
+body.v-ifc #appTitle{display:block}
+body.v-ifc #ver{position:static;margin-left:auto;padding:12px 10px;font-size:12px}

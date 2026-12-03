@@ -10,6 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: node build.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -17,20 +22,27 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - run: mkdir -p android/app/src/main/assets && cp index.html android/app/src/main/assets/index.html
-      - run: gradle -p android assembleDebug --stacktrace
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk LocacaoAR.apk
+      - run: |
+          mkdir -p android/app/src/loc/assets android/app/src/ifc/assets
+          cp dist/loc.html android/app/src/loc/assets/index.html
+          cp dist/ifc.html android/app/src/ifc/assets/index.html
+      - run: gradle -p android assembleLocDebug assembleIfcDebug --stacktrace
+      - run: |
+          cp android/app/build/outputs/apk/loc/debug/app-loc-debug.apk LocacaoAR.apk
+          cp android/app/build/outputs/apk/ifc/debug/app-ifc-debug.apk VisualizadorIFC.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: LocacaoAR-android
-          path: LocacaoAR.apk
-      - name: Publicar APK na branch apk
+          name: apks
+          path: |
+            LocacaoAR.apk
+            VisualizadorIFC.apk
+      - name: Publicar APKs na branch apk
         run: |
-          mkdir /tmp/apkout && cp LocacaoAR.apk /tmp/apkout/
+          mkdir /tmp/apkout && cp LocacaoAR.apk VisualizadorIFC.apk /tmp/apkout/
           cd /tmp/apkout
           git init -q -b apk
           git config user.name "build"
           git config user.email "build@users.noreply.github.com"
-          git add LocacaoAR.apk
-          git commit -q -m "APK ${GITHUB_SHA::7}"
+          git add LocacaoAR.apk VisualizadorIFC.apk
+          git commit -q -m "APKs ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk
