@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as pdfjs from 'pdfjs-dist/build/pdf.mjs';
 import { parseIfc } from './ifc.js';
-import { createViewer } from './viewer.js';
+import { createViewer, lightMode } from './viewer.js';
 
 // ---------- pdf.js worker (embutido, funciona offline e em file://) ----------
 try {
@@ -786,7 +786,7 @@ async function fitAndRender() {
 
 // ---------- visualizador de IFC (só leitura) ----------
 let viewer = null;
-function ivEnsure() { if (!viewer) { viewer = createViewer($('#ifcCanvas'), { changed: ivRender }); ivRender(); } return viewer; }
+function ivEnsure() { if (!viewer) { viewer = createViewer($('#ifcCanvas'), { changed: ivRender, error: (m) => { $('#ivStatus').textContent = m; } }); ivRender(); } return viewer; }
 function ivRender() {
   if (!viewer) return;
   const V = viewer.state;
@@ -808,10 +808,27 @@ function ivRender() {
       (e.props && e.props.length ? e.props.map((p) => `<details><summary>${esc(p.name)}</summary><table class="kv">${p.items.map((q) => `<tr><td>${esc(q[0])}</td><td>${esc(q[1])}</td></tr>`).join('')}</table></details>`).join('') : '');
   }
 }
+// modo leve: curvas simplificadas, sem contornos, categorias pesadas ocultas. Liga sozinho se o app fechou na última abertura.
+try {
+  if (localStorage.getItem('iv-loading')) { lightMode.on = true; localStorage.setItem('iv-light', '1'); localStorage.removeItem('iv-loading'); setTimeout(() => { $('#ivStatus').textContent = 'O app fechou na última vez que abriu um IFC (provável falta de memória). Liguei o Modo leve; abra o arquivo de novo.'; }, 0); }
+  else if (localStorage.getItem('iv-light') === '1') lightMode.on = true;
+} catch (e) {}
+$('#ivLight').checked = lightMode.on;
+$('#ivLight').onchange = (e) => { lightMode.on = e.target.checked; try { localStorage.setItem('iv-light', e.target.checked ? '1' : '0'); } catch (x) {} };
+const ivFail = (m) => { $('#ivStatus').textContent = m; try { $('#vIfc').classList.add('open'); } catch (e) {} };
+window.addEventListener('error', (e) => { if (view === 'ifcview') ivFail('Erro: ' + (e.message || 'falha inesperada')); });
+window.addEventListener('unhandledrejection', (e) => { if (view === 'ifcview') ivFail('Erro: ' + ((e.reason && e.reason.message) || e.reason)); });
 $('#fView').addEventListener('change', async (e) => {
   const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
   const v = ivEnsure();
-  for (const f of fs) { try { await v.load(f, (m) => ($('#ivStatus').textContent = m)); } catch (err) { console.error(err); $('#ivStatus').textContent = 'Não consegui abrir ' + f.name + ': ' + (err && err.message || err); } }
+  const limit = /Android/i.test(navigator.userAgent) ? 250 * 1048576 : 800 * 1048576;
+  for (const f of fs) {
+    if (f.size > limit) { ivFail(`${f.name} tem ${(f.size / 1048576).toFixed(0)} MB, grande demais para este aparelho. Exporte do Revit só a disciplina que precisa (ou com menos detalhe).`); continue; }
+    try { localStorage.setItem('iv-loading', f.name); } catch (x) {}
+    try { await v.load(f, (m) => ($('#ivStatus').textContent = m)); }
+    catch (err) { console.error(err); ivFail('Não consegui abrir ' + f.name + ': ' + (err && err.message || err) + '. Tente o Modo leve.'); }
+    try { localStorage.removeItem('iv-loading'); } catch (x) {}
+  }
   ivRender();
 });
 $('#ivModels').addEventListener('click', (e) => { const li = e.target.closest('li'); if (!li) return; const m = viewer.state.models[+li.dataset.i]; if (e.target.closest('.del')) { viewer.removeModel(m); return; } if (e.target.tagName === 'INPUT') viewer.setModelVisible(m, e.target.checked); });

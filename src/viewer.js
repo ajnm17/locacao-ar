@@ -3,6 +3,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as WebIFC from 'web-ifc';
 
+function countText(u8, needle) {
+  const n = new TextEncoder().encode(needle); let c = 0;
+  for (let i = 0, L = u8.length - n.length; i < L; i++) { if (u8[i] !== n[0]) continue; let k = 1; while (k < n.length && u8[i + k] === n[k]) k++; if (k === n.length) { c++; i += n.length; } }
+  return c;
+}
+function resetApi() { try { api && api.Dispose(); } catch (e) {} api = null; ready = null; }
 const EDGE_MAX_TRIS = 900000, HEAVY_TOTAL = 2500000, HEAVY_CAT = 1000000;
 let api = null, ready = null;
 async function getApi() {
@@ -64,10 +70,12 @@ function classify(raw, predef) {
 }
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
 
+export const lightMode = { on: false };
 export function createViewer(box, ui) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   box.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ui.error && ui.error('A tela 3D foi interrompida por falta de memória da placa de vídeo. Ative o Modo leve e abra de novo.'); });
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc9d0da);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8bcc4, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(4, 8, 6); scene.add(sun);
@@ -79,7 +87,7 @@ export function createViewer(box, ui) {
   const hiGroup = new THREE.Group(); scene.add(hiGroup);
   const hiMat = new THREE.MeshBasicMaterial({ color: 0xff7a00, transparent: true, opacity: 0.3, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 
-  const V = { undo: [], models: [], els: [], catOff: new Set(), sel: [], radius: 5 };
+  const V = { light: false, undo: [], models: [], els: [], catOff: new Set(), sel: [], radius: 5 };
   let need = true; const req = () => { need = true; };
   ctl.addEventListener('change', req);
   const ro = new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); req(); });
@@ -153,13 +161,42 @@ export function createViewer(box, ui) {
     if (dbl) { if (hit) zoomTo([hit.object.userData.el]); else fit('iso'); }
   });
 
+  function mergeParts(model) {
+    for (const el of V.els) {
+      if (el.model !== model || el.meshes.length <= 4) continue;
+      const groups = new Map();
+      for (const m of el.meshes) { const g = groups.get(m.material) || []; g.push(m); groups.set(m.material, g); }
+      const out = [];
+      for (const [mat, ms] of groups) {
+        let nv = 0, ni = 0; for (const m of ms) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+        const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni); let vo = 0, io = 0;
+        const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        for (const m of ms) {
+          const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index.array; nm.getNormalMatrix(m.matrix);
+          for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrix); { const o = (vo + i) * 3; pos[o] = v.x; pos[o + 1] = v.y; pos[o + 2] = v.z; } v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); { const o = (vo + i) * 3; nor[o] = v.x; nor[o + 1] = v.y; nor[o + 2] = v.z; } }
+          for (let i = 0; i < I.length; i++) idx[io + i] = I[i] + vo;
+          vo += P.count; io += I.length; root.remove(m);
+        }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+        const mm = new THREE.Mesh(geo, mat); mm.matrixAutoUpdate = false; mm.userData.el = el; root.add(mm); out.push(mm);
+      }
+      el.meshes = out;
+    }
+  }
   async function load(file, progress) {
     const a = await getApi();
     progress('Lendo ' + file.name + '...');
     const buf = new Uint8Array(await file.arrayBuffer());
+    V.light = lightMode.on;
     progress('Interpretando o modelo...');
     await new Promise((r) => setTimeout(r, 30));
-    const mid = a.OpenModel(buf, { COORDINATE_TO_ORIGIN: true, CIRCLE_SEGMENTS: 48 });
+    const nCirc = countText(buf, 'IFCCIRCLEPROFILEDEF(');
+    const segs = V.light ? 8 : nCirc > 8000 ? 12 : nCirc > 2000 ? 24 : 48;
+    progress(`Interpretando o modelo... (${(buf.length / 1048576).toFixed(0)} MB${segs < 48 ? ', curvas simplificadas' : ''})`);
+    await new Promise((r) => setTimeout(r, 30));
+    let mid;
+    try { mid = a.OpenModel(buf, { COORDINATE_TO_ORIGIN: true, CIRCLE_SEGMENTS: segs }); }
+    catch (e) { resetApi(); throw new Error('o celular não tem memória para este arquivo (' + (e && e.message || e) + ')'); }
     const model = { mid, name: file.name, visible: true, count: 0, tris: 0 }; V.models.push(model);
     // tipos (família) de cada elemento
     const typeOf = new Map();
@@ -170,6 +207,7 @@ export function createViewer(box, ui) {
       }
     } catch (e) { console.warn('tipos', e); }
     const geoCache = new Map();
+    try {
     a.StreamAllMeshes(mid, (mesh) => {
       let line; try { line = a.GetLine(mid, mesh.expressID); } catch (e) { return; }
       const cls = a.GetNameFromTypeCode(line.type); if (SKIP.has(cls)) return;
@@ -198,18 +236,23 @@ export function createViewer(box, ui) {
       }
       if (el.meshes.length) { V.els.push(el); model.count++; }
     });
+    } catch (e) { resetApi(); V.models.splice(V.models.indexOf(model), 1); throw new Error('falha ao montar a geometria (' + (e && e.message || e) + ')'); }
+    try { a.ResetCache(mid); } catch (e) {}
+    // junta as partes de cada peça por material: menos chamadas de desenho (armaduras e estribos viravam milhares de malhas)
+    mergeParts(model);
     for (const m of root.children) m.updateMatrixWorld(true);
     // contornos só se o modelo for leve o bastante (senão pesa no celular)
     // modelo muito pesado: oculta as categorias gigantes (estrutura, lajes) para o celular ficar fluido; dá para marcar de volta
     model.hidden = [];
-    if (model.tris > HEAVY_TOTAL) {
+    if (model.tris > (V.light ? 300000 : HEAVY_TOTAL)) {
       const byCat = new Map();
       for (const e of V.els) if (e.model === model) { let t = 0; for (const m of e.meshes) t += m.geometry.index.count / 3; byCat.set(e.cat, (byCat.get(e.cat) || 0) + t); }
-      for (const [c, t] of [...byCat].sort((a, b) => b[1] - a[1])) { if (t > HEAVY_CAT && !V.catOff.has(c)) { V.catOff.add(c); model.hidden.push(c); } }
+      for (const [c, t] of [...byCat].sort((a, b) => b[1] - a[1])) { if (t > (V.light ? 150000 : HEAVY_CAT) && !V.catOff.has(c)) { V.catOff.add(c); model.hidden.push(c); } }
       applyVisibility();
     }
     let visTris = 0; for (const m of root.children) if (m.visible && m.userData.el.model === model) visTris += m.geometry.index.count / 3;
-    model.edges = visTris < EDGE_MAX_TRIS;
+    model.edges = !V.light && visTris < EDGE_MAX_TRIS;
+    renderer.setPixelRatio(V.light ? 1 : visTris > 1500000 ? 1.25 : Math.min(window.devicePixelRatio || 1, 2));
     if (model.edges) {
       progress('Desenhando contornos...'); await new Promise((r) => setTimeout(r, 30));
       for (const m of root.children) { if (m.userData.el.model !== model || !m.visible) continue; const geo = m.geometry; let eg = edgeCache.get(geo); if (!eg) { eg = new THREE.EdgesGeometry(geo, 28); edgeCache.set(geo, eg); } const ln = new THREE.LineSegments(eg, edgeMat); ln.raycast = () => {}; ln.visible = edgesOn; ln.userData.edge = true; m.add(ln); }
