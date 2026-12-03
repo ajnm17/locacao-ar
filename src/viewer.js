@@ -9,7 +9,7 @@ function countText(u8, needle) {
   return c;
 }
 function resetApi() { try { api && api.Dispose(); } catch (e) {} api = null; ready = null; }
-const EDGE_MAX_TRIS = 900000, HEAVY_TOTAL = 2500000, HEAVY_CAT = 1000000;
+const EDGE_MAX_TRIS = 400000, HEAVY_TOTAL = 2500000, HEAVY_CAT = 1000000;
 let api = null, ready = null;
 async function getApi() {
   if (api) return api;
@@ -191,7 +191,7 @@ export function createViewer(box, ui) {
     progress('Interpretando o modelo...');
     await new Promise((r) => setTimeout(r, 30));
     const nCirc = countText(buf, 'IFCCIRCLEPROFILEDEF(');
-    const segs = V.light ? 8 : nCirc > 8000 ? 12 : nCirc > 2000 ? 24 : 48;
+    const segs = V.light ? 8 : nCirc > 20000 ? 8 : nCirc > 8000 ? 12 : nCirc > 2000 ? 24 : 48;
     progress(`Interpretando o modelo... (${(buf.length / 1048576).toFixed(0)} MB${segs < 48 ? ', curvas simplificadas' : ''})`);
     await new Promise((r) => setTimeout(r, 30));
     let mid;
