@@ -119,3 +119,12 @@ body.viewing aside{display:none}
 body.viewing #app{grid-template-columns:minmax(0,1fr)}
 @media(max-width:760px){#vIfc{grid-template-columns:1fr;grid-template-rows:42% 58%}#ifcSide{border-right:0;border-bottom:1px solid var(--line);order:2}#ifcCanvas{order:1}}
 #ifcSide .dot{outline:1px solid #b9c0cb}
+
+#mainTabs{display:flex;gap:0;background:#1f2937;position:sticky;top:0;z-index:20}
+#mainTabs button{flex:1;border:0;border-radius:0;background:transparent;color:#cbd5e1;font-size:16px;font-weight:600;min-height:46px;border-bottom:3px solid transparent}
+#mainTabs button.on{color:#fff;border-bottom-color:#f97316;background:#111827}
+body.viewing header,body.viewing #tabs,body.viewing #modeBar{display:none!important}
+@media print{#mainTabs{display:none!important}}
+#vIfc{min-height:0;height:100%}#ifcSide{min-height:0}@media(max-width:760px){#vIfc{grid-template-rows:45% minmax(0,1fr)}}
+@media(max-width:760px){body.viewing{height:100%;overflow:hidden}body.viewing #app{flex:1;min-height:0}body.viewing main{height:100%;display:flex;flex-direction:column}body.viewing #vIfc{flex:1}}
+#ifcSide>.row:first-child{position:sticky;top:-10px;background:var(--pan);z-index:2;padding:10px 0 6px;margin-top:-10px}

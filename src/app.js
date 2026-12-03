@@ -821,9 +821,11 @@ $('#ivHide').onclick = () => viewer && viewer.hideSelected(); $('#ivIsolate').on
 
 // ---------- abas ----------
 let view = 'plan';
+let lastLoc = 'plan';
 function showView(v) {
-  view = v;
+  view = v; if (v !== 'ifcview') lastLoc = v;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('#mainTabs button').forEach((b) => b.classList.toggle('on', (b.dataset.app === 'ifc') === (v === 'ifcview')));
   $('#vPlan').hidden = v !== 'plan'; $('#vWall').hidden = v !== 'wall'; $('#vSim').hidden = v !== 'sim'; $('#vAr').hidden = v !== 'ar'; $('#vIfc').hidden = v !== 'ifcview';
   document.body.classList.toggle('viewing', v === 'ifcview');
   if (v === 'ifcview') { ivEnsure(); setTimeout(() => viewer.resize(), 50); }
@@ -831,6 +833,7 @@ function showView(v) {
   if (v === 'sim') buildSim();
   if (v === 'ar') arInfo();
 }
+$('#mainTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (mode) setMode(null); showView(b.dataset.app === 'ifc' ? 'ifcview' : lastLoc); });
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { if (mode) setMode(null); showView(b.dataset.v); } });
 
 // ---------- vista da parede (elevação com cotas) ----------

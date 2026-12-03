@@ -1,10 +1,10 @@
 import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 1366, height: 860 });
+const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 412, height: 860, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (['error','warning'].includes(m.type())) errs.push(m.type() + ' ' + m.text()); });
 await p.goto('file:///home/user/locacao-ar/dist/index.html');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-await p.click('#tabs button[data-v=ifcview]'); await sleep(500);
+await p.click('#mainTabs button[data-app=ifc]'); await sleep(500);
 const t0 = Date.now();
 await (await p.$('#fView')).uploadFile('/home/user/real/hidro.ifc');
 await p.waitForFunction(() => /elementos/.test(document.querySelector('#ivStatus').textContent) , { timeout: 60000 }); await sleep(1500);
@@ -14,6 +14,6 @@ console.log('conn:', await p.$$eval('#ivConn li', l => l.map(x => x.innerText.re
 await p.screenshot({ path: 'shots/viewer1.png' });
 await p.click('#ivConn li:nth-child(2)'); await sleep(600);
 console.log('sel:', await p.$eval('#ivSel', e => e.innerText.replace(/\n/g, ' | ')).catch(() => ''));
-await p.screenshot({ path: 'shots/viewer2.png' });
+await p.screenshot({ path: 'shots/viewer-mobile.png' });
 console.log(errs.slice(0, 8).join('\n') || 'no errors');
 await b.close();

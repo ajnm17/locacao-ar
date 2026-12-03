@@ -2,11 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Locação AR</title>
 <style>/*CSS*/</style>
 </head>
 <body>
+<nav id="mainTabs"><button data-app="loc" class="on">Locação AR</button><button data-app="ifc">Visualizar IFC</button></nav>
 <header>
   <b class="logo">Locação AR</b>
   <label class="btn pri">Abrir PDF<input type="file" id="fPdf" accept="application/pdf,.pdf" hidden></label>
@@ -97,7 +98,6 @@
     <button data-v="wall">Parede (cotas)</button>
     <button data-v="sim">3D</button>
     <button data-v="ar">AR no celular</button>
-    <button data-v="ifcview">Visualizar IFC</button>
   </nav>
   <div id="modeBar" hidden><span id="modeTxt"></span><button id="modeDone" class="pri" hidden>Concluir cômodo</button><button id="modeCancel">Cancelar (Esc)</button></div>
   <div id="vPlan" class="view">
